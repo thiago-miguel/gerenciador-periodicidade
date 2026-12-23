@@ -12,6 +12,8 @@ export interface Tarefa {
   equipamentoId?: string
   categoriaId: string
   frequencia: Frequencia
+  dataCriacao: DataISO
+  adiadaAte?: DataISO
 }
 
 /** Cada vez que uma tarefa é feita. O histórico nunca é apagado. */

@@ -27,14 +27,10 @@ export default function App() {
       .filter((execucao) => execucao.tarefaId === tarefa.id)
       .sort((a, b) => b.data.localeCompare(a.data))
 
-    const ultimaExecucao = historico[0]
-
-    if (!ultimaExecucao) {
-      return []
-    }
+    const ultimaData = historico[0]?.data ?? tarefa.dataCriacao
 
     const proxima = proximaData(
-      ultimaExecucao.data,
+      ultimaData,
       tarefa.frequencia,
     )
 

@@ -35,6 +35,7 @@ export const tarefas: Tarefa[] = [
     equipamentoId: 'purificador',
     categoriaId: 'trocas',
     frequencia: { valor: 6, unidade: 'meses' },
+    dataCriacao: '2026-01-10',
   },
   {
     id: 'tarefa-2',
@@ -42,6 +43,7 @@ export const tarefas: Tarefa[] = [
     equipamentoId: 'ar-condicionado',
     categoriaId: 'limpezas',
     frequencia: { valor: 1, unidade: 'meses' },
+    dataCriacao: '2026-11-10',
   },
   {
     id: 'tarefa-3',
@@ -49,6 +51,7 @@ export const tarefas: Tarefa[] = [
     equipamentoId: 'robo-aspirador',
     categoriaId: 'trocas',
     frequencia: { valor: 3, unidade: 'meses' },
+    dataCriacao: '2026-07-01',
   },
 ]
 
