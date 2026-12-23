@@ -113,3 +113,25 @@ body {
   gap: 12px;
   margin-top: 24px;
 }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 10;
+}
+
+.modal__conteudo {
+  width: calc(100% - 64px);
+  max-width: 400px;
+  padding: 24px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.modal__conteudo h2 {
+  margin-top: 0;
+}

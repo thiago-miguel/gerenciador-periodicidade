@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 
 import Cabecalho from './components/Cabecalho'
 import CardTarefa from './components/CardTarefa'
+import FormularioTarefa from './components/FormularioTarefa'
 
 import type { Tarefa, Execucao } from './domain/tipos'
 import { categorias, equipamentos } from './data/tarefas'
 import { repositorioDexie } from './data/repositorioDexie'
 import { inicializarBanco } from './data/inicializar'
+
 import { proximaData } from './domain/datas'
 
 function obterHoje(): string {
@@ -30,6 +32,7 @@ export default function App() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [historicoExecucoes, setHistoricoExecucoes] = useState<Execucao[]>([])
   const [carregando, setCarregando] = useState(true)
+  const [modalAberto, setModalAberto] = useState(false)
 
   useEffect(() => {
     async function carregarDados() {
@@ -110,7 +113,21 @@ export default function App() {
 
   return (
     <div className="app">
-      <Cabecalho />
+      <Cabecalho onNovaTarefa={() => setModalAberto(true)} />
+
+      {modalAberto && (
+        <div className="modal">
+          <div className="modal__conteudo">
+            <FormularioTarefa />
+            <button
+              type="button"
+              onClick={() => setModalAberto(false)}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="lista-tarefas">
         {carregando ? (
