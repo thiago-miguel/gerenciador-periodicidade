@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import Cabecalho from './components/Cabecalho'
 import CardTarefa from './components/CardTarefa'
 
@@ -22,8 +24,10 @@ function formatarData(data: string): string {
 export default function App() {
   const hoje = obterHoje()
 
+  const [historicoExecucoes, setHistoricoExecucoes] = useState(execucoes)
+
   const tarefasExibicao = tarefas.flatMap((tarefa) => {
-    const historico = execucoes
+    const historico = historicoExecucoes
       .filter((execucao) => execucao.tarefaId === tarefa.id)
       .sort((a, b) => b.data.localeCompare(a.data))
 
@@ -55,6 +59,19 @@ export default function App() {
     a.proximaData.localeCompare(b.proximaData),
   )
 
+  function concluirTarefa(tarefaId: string) {
+    const novaExecucao = {
+      id: crypto.randomUUID(),
+      tarefaId,
+      data: hoje,
+    }
+
+    setHistoricoExecucoes((atual) => [
+      ...atual,
+      novaExecucao,
+    ])
+  }
+
   return (
     <div className="app">
       <Cabecalho />
@@ -68,7 +85,7 @@ export default function App() {
             categoriaCor={item.categoriaCor}
             proximaData={formatarData(item.proximaData)}
             atrasada={item.atrasada}
-            onConcluir={(tarefaId) => console.log('Concluir:', tarefaId)}
+            onConcluir={concluirTarefa}
           />
         ))}
       </main>
