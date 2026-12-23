@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import Cabecalho from './components/Cabecalho'
 import CardTarefa from './components/CardTarefa'
 
-import { tarefas, execucoes, categorias, equipamentos } from './data/tarefas'
+import type { Tarefa, Execucao } from './domain/tipos'
+import { categorias, equipamentos } from './data/tarefas'
+import { repositorioDexie } from './data/repositorioDexie'
+import { inicializarBanco } from './data/inicializar'
 import { proximaData } from './domain/datas'
 
 function obterHoje(): string {
@@ -24,7 +27,34 @@ function formatarData(data: string): string {
 export default function App() {
   const hoje = obterHoje()
 
-  const [historicoExecucoes, setHistoricoExecucoes] = useState(execucoes)
+  const [tarefas, setTarefas] = useState<Tarefa[]>([])
+  const [historicoExecucoes, setHistoricoExecucoes] = useState<Execucao[]>([])
+  const [carregando, setCarregando] = useState(true)
+
+  useEffect(() => {
+    async function carregarDados() {
+      try {
+        await inicializarBanco()
+
+        const tarefasCarregadas = await repositorioDexie.listarTarefas()
+
+        const historicos = await Promise.all(
+          tarefasCarregadas.map((tarefa) =>
+            repositorioDexie.listarExecucoes(tarefa.id),
+          ),
+        )
+
+        setTarefas(tarefasCarregadas)
+        setHistoricoExecucoes(historicos.flat())
+      } catch (erro) {
+        console.error('Erro ao carregar dados:', erro)
+      } finally {
+        setCarregando(false)
+      }
+    }
+
+    carregarDados()
+  }, [])
 
   const tarefasExibicao = tarefas.flatMap((tarefa) => {
     const historico = historicoExecucoes
@@ -59,17 +89,23 @@ export default function App() {
     a.proximaData.localeCompare(b.proximaData),
   )
 
-  function concluirTarefa(tarefaId: string) {
-    const novaExecucao = {
+  async function concluirTarefa(tarefaId: string) {
+    const novaExecucao: Execucao = {
       id: crypto.randomUUID(),
       tarefaId,
       data: hoje,
     }
 
-    setHistoricoExecucoes((atual) => [
-      ...atual,
-      novaExecucao,
-    ])
+    try {
+      await repositorioDexie.registrarExecucao(novaExecucao)
+
+      setHistoricoExecucoes((atual) => [
+        ...atual,
+        novaExecucao,
+      ])
+    } catch (erro) {
+      console.error('Erro ao registrar execução:', erro)
+    }
   }
 
   return (
@@ -77,17 +113,21 @@ export default function App() {
       <Cabecalho />
 
       <main className="lista-tarefas">
-        {tarefasExibicao.map((item) => (
-          <CardTarefa
-            key={item.tarefa.id}
-            tarefa={item.tarefa}
-            equipamentoNome={item.equipamentoNome}
-            categoriaCor={item.categoriaCor}
-            proximaData={formatarData(item.proximaData)}
-            atrasada={item.atrasada}
-            onConcluir={concluirTarefa}
-          />
-        ))}
+        {carregando ? (
+          <p>Carregando tarefas...</p>
+        ) : (
+          tarefasExibicao.map((item) => (
+            <CardTarefa
+              key={item.tarefa.id}
+              tarefa={item.tarefa}
+              equipamentoNome={item.equipamentoNome}
+              categoriaCor={item.categoriaCor}
+              proximaData={formatarData(item.proximaData)}
+              atrasada={item.atrasada}
+              onConcluir={concluirTarefa}
+            />
+          ))
+        )}
       </main>
     </div>
   )
