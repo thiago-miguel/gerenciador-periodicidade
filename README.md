@@ -13,7 +13,7 @@ A ideia é reunir tudo em uma tela só, mostrando o que precisa ser feito e quan
 * Ordenar as tarefas pela próxima data e destacar as atrasadas
 * Marcar uma tarefa como feita e calcular a próxima data automaticamente
 * Organizar e filtrar por categorias
-Mais para a frente: notificações no Android, controle de estoque de refis e estatísticas.
+Mais para a frente: notificações no Android, controle de estoque de refis, estatísticas e backup de dados (import e export).
 
 **Tecnologias**
 
