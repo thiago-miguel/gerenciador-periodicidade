@@ -56,3 +56,60 @@ body {
   text-align: center;
   color: #6b7280;
 }
+
+/* Card de tarefa */
+.card-tarefa {
+  display: flex;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.card-tarefa__faixa {
+  width: 6px;
+  flex-shrink: 0;
+}
+
+.card-tarefa__conteudo {
+  flex: 1;
+  padding: 16px;
+}
+
+.card-tarefa__conteudo h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+
+.card-tarefa__conteudo p {
+  margin: 4px 0;
+  font-size: 0.9rem;
+}
+
+.data-prevista {
+  color: #6b7280;
+}
+
+.data-atrasada {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.card-tarefa__conteudo button {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #1f2328;
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* Espaçamento entre os cards de tarefa */
+.lista-tarefas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
