@@ -4,12 +4,11 @@ import Cabecalho from './components/Cabecalho'
 import CardTarefa from './components/CardTarefa'
 import FormularioTarefa from './components/FormularioTarefa'
 
-import type { Tarefa, Execucao } from './domain/tipos'
-import { categorias, equipamentos } from './data/tarefas'
+import type { Tarefa, Execucao, Categoria, Equipamento } from './domain/tipos'
+import { proximaData } from './domain/datas'
+
 import { repositorioDexie } from './data/repositorioDexie'
 import { inicializarBanco } from './data/inicializar'
-
-import { proximaData } from './domain/datas'
 
 function obterHoje(): string {
   const hoje = new Date()
@@ -33,6 +32,8 @@ export default function App() {
   const [historicoExecucoes, setHistoricoExecucoes] = useState<Execucao[]>([])
   const [carregando, setCarregando] = useState(true)
   const [modalAberto, setModalAberto] = useState(false)
+  const [categorias, setCategorias] = useState<Categoria[]>([])
+  const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
 
   useEffect(() => {
     async function carregarDados() {
@@ -40,6 +41,8 @@ export default function App() {
         await inicializarBanco()
 
         const tarefasCarregadas = await repositorioDexie.listarTarefas()
+        const categoriasCarregadas = await repositorioDexie.listarCategorias()
+        const equipamentosCarregados = await repositorioDexie.listarEquipamentos()
 
         const historicos = await Promise.all(
           tarefasCarregadas.map((tarefa) =>
@@ -49,6 +52,8 @@ export default function App() {
 
         setTarefas(tarefasCarregadas)
         setHistoricoExecucoes(historicos.flat())
+        setCategorias(categoriasCarregadas)
+        setEquipamentos(equipamentosCarregados)
       } catch (erro) {
         console.error('Erro ao carregar dados:', erro)
       } finally {
@@ -118,7 +123,7 @@ export default function App() {
       {modalAberto && (
         <div className="modal">
           <div className="modal__conteudo">
-            <FormularioTarefa />
+            <FormularioTarefa categorias={categorias} />
             <button
               type="button"
               onClick={() => setModalAberto(false)}

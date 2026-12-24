@@ -1,9 +1,15 @@
 import { useState } from 'react'
 
-import { categorias } from '../data/tarefas'
+import type { Categoria } from '../domain/tipos'
 
-export default function FormularioTarefa() {
+interface FormularioTarefaProps {
+    categorias: Categoria[]
+}
+
+export default function FormularioTarefa({ categorias }: FormularioTarefaProps) {
     const [referencia, setReferencia] = useState<'hoje' | 'ultimaExecucao'>('hoje')
+    const [categoriaSelecionada, setCategoriaSelecionada] = useState('')
+    const [nomeCategoria, setNomeCategoria] = useState('')
     return (
         <form>
             <h2>Nova tarefa</h2>
@@ -29,16 +35,37 @@ export default function FormularioTarefa() {
 
             <label>
                 Categoria
-                <select name="categoriaId" required defaultValue="">
+                <select
+                    name="categoriaId"
+                    value={categoriaSelecionada}
+                    onChange={(event) => setCategoriaSelecionada(event.target.value)}
+                    required
+                >
                     <option value="" disabled>Selecione uma categoria</option>
 
                     {categorias.map((categoria) => (
-                    <option key={categoria.id} value={categoria.id}>
-                        {categoria.nome}
-                    </option>
+                        <option key={categoria.id} value={categoria.id}>
+                            {categoria.nome}
+                        </option>
                     ))}
+
+                    <option value="outros">Outros</option>
                 </select>
             </label>
+
+            {categoriaSelecionada === 'outros' && (
+                <label>
+                    Nome da categoria
+                    <input
+                        type="text"
+                        name="novaCategoria"
+                        value={nomeCategoria}
+                        onChange={(event) => setNomeCategoria(event.target.value)}
+                        placeholder="Ex.: Manutenção preventiva"
+                        required
+                    />
+                </label>
+            )}
 
             <label>
                 Frequência

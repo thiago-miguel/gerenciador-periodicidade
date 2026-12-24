@@ -1,4 +1,4 @@
-import type { Execucao, Tarefa } from '../domain/tipos'
+import type { Execucao, Tarefa, Categoria, Equipamento } from '../domain/tipos'
 
 /**
  * As telas acessam os dados só por esta interface.
@@ -7,6 +7,13 @@ import type { Execucao, Tarefa } from '../domain/tipos'
 export interface Repositorio {
   listarTarefas(): Promise<Tarefa[]>
   salvarTarefa(tarefa: Tarefa): Promise<void>
+
   listarExecucoes(tarefaId: string): Promise<Execucao[]>
   registrarExecucao(execucao: Execucao): Promise<void>
+
+  listarCategorias(): Promise<Categoria[]>
+  salvarCategoria(categoria: Categoria): Promise<void>
+
+  listarEquipamentos(): Promise<Equipamento[]>
+  salvarEquipamento(equipamento: Equipamento): Promise<void>
 }
