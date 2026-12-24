@@ -67,4 +67,42 @@ export const repositorioDexie: Repositorio = {
             },
         )
     },
+
+    async salvarEdicaoTarefa(dados: {
+        tarefa: Tarefa
+        categoria?: Categoria
+        equipamento?: Equipamento
+        execucaoInformada?: Execucao | null
+    }): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.tarefas,
+            banco.execucoes,
+            banco.categorias,
+            banco.equipamentos,
+            async () => {
+                if (dados.categoria) {
+                    await banco.categorias.put(dados.categoria)
+                }
+
+                if (dados.equipamento) {
+                    await banco.equipamentos.put(dados.equipamento)
+                }
+
+                await banco.tarefas.put(dados.tarefa)
+
+                if (dados.execucaoInformada !== undefined) {
+                    await banco.execucoes
+                    .where('tarefaId')
+                    .equals(dados.tarefa.id)
+                    .filter((execucao) => execucao.origem === 'informada')
+                    .delete()
+
+                    if (dados.execucaoInformada) {
+                        await banco.execucoes.add(dados.execucaoInformada)
+                    }
+                }
+            },
+        )
+    },
 }

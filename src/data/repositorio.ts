@@ -23,4 +23,11 @@ export interface Repositorio {
     equipamento?: Equipamento
     execucao?: Execucao
   }): Promise<void>
+
+  salvarEdicaoTarefa(dados: {
+    tarefa: Tarefa
+    categoria?: Categoria
+    equipamento?: Equipamento
+    execucaoInformada?: Execucao | null
+  }): Promise<void>
 }

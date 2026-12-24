@@ -4,6 +4,7 @@ import type {
     Equipamento,
     Frequencia,
     DataISO,
+    Tarefa,
 } from '../domain/tipos'
 
 export interface DadosFormularioTarefa {
@@ -13,25 +14,38 @@ export interface DadosFormularioTarefa {
     equipamentoId?: string
     novoEquipamento?: string
     frequencia: Frequencia
-    dataUltimaExecucao?: DataISO
+    dataUltimaExecucao?: DataISO | null
 }
 
 interface FormularioTarefaProps {
     categorias: Categoria[]
     equipamentos: Equipamento[]
     onSalvar: (dados: DadosFormularioTarefa) => void
+    tarefa?: Tarefa
+    ultimaExecucaoInformada?: DataISO
+    permiteAlterarUltimaExecucao?: boolean
 }
 
 export default function FormularioTarefa({
     categorias,
     equipamentos,
     onSalvar,
+    tarefa,
+    ultimaExecucaoInformada,
+    permiteAlterarUltimaExecucao,
 }: FormularioTarefaProps) {
-    const [referencia, setReferencia] = useState<'hoje' | 'ultimaExecucao'>('hoje')
-    const [categoriaSelecionada, setCategoriaSelecionada] = useState('')
+    const [referencia, setReferencia] = useState<'hoje' | 'ultimaExecucao'>(
+        tarefa && ultimaExecucaoInformada ? 'ultimaExecucao' : 'hoje'
+    )
+    const [categoriaSelecionada, setCategoriaSelecionada] = useState(
+        tarefa?.categoriaId ?? ''
+    )
     const [nomeCategoria, setNomeCategoria] = useState('')
-    const [equipamentoSelecionado, setEquipamentoSelecionado] = useState('')
+    const [equipamentoSelecionado, setEquipamentoSelecionado] = useState(
+        tarefa?.equipamentoId ?? ''
+    )
     const [nomeEquipamento, setNomeEquipamento] = useState('')
+    const podeAlterarReferencia = permiteAlterarUltimaExecucao ?? !tarefa
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -64,8 +78,12 @@ export default function FormularioTarefa({
         }
 
         const dataUltimaExecucao =
-            referencia === 'ultimaExecucao'
-                ? formulario.get('dataUltimaExecucao') as DataISO
+            podeAlterarReferencia
+                ? referencia === 'ultimaExecucao'
+                    ? formulario.get('dataUltimaExecucao') as DataISO
+                    : tarefa
+                        ? null
+                        : undefined
                 : undefined
 
         onSalvar({
@@ -87,7 +105,7 @@ export default function FormularioTarefa({
 
     return (
         <form onSubmit={handleSubmit}>
-            <h2>Nova tarefa</h2>
+            <h2>{tarefa ? 'Editar tarefa' : 'Nova tarefa'}</h2>
 
             <label>
                 Nome da tarefa
@@ -95,6 +113,7 @@ export default function FormularioTarefa({
                     type="text"
                     name="item"
                     placeholder="Ex.: Trocar filtro"
+                    defaultValue={tarefa?.item ?? ''}
                     required
                 />
             </label>
@@ -173,13 +192,14 @@ export default function FormularioTarefa({
                     name="frequencia"
                     min="1"
                     placeholder="Ex.: 6"
+                    defaultValue={tarefa?.frequencia.valor ?? ''}
                     required
                 />
             </label>
 
             <label>
                 Unidade
-                <select name="unidade" defaultValue="meses">
+                <select name="unidade" defaultValue={tarefa?.frequencia.unidade ?? 'meses'}>
                 <option value="dias">Dias</option>
                 <option value="semanas">Semanas</option>
                 <option value="meses">Meses</option>
@@ -187,44 +207,51 @@ export default function FormularioTarefa({
                 </select>
             </label>
 
-            <fieldset>
-                <legend>Quando começar a contagem?</legend>
+            {podeAlterarReferencia && (
+                <>
+                    <fieldset>
+                        <legend>Quando começar a contagem?</legend>
 
-                <label>
-                    <input
-                        type="radio"
-                        name="referencia"
-                        value="hoje"
-                        checked={referencia === 'hoje'}
-                        onChange={() => setReferencia('hoje')}
-                    />
-                    A partir de hoje
-                </label>
+                        <label>
+                            <input
+                                type="radio"
+                                name="referencia"
+                                value="hoje"
+                                checked={referencia === 'hoje'}
+                                onChange={() => setReferencia('hoje')}
+                            />
+                            A partir de hoje
+                        </label>
 
-                <label>
-                    <input
-                        type="radio"
-                        name="referencia"
-                        value="ultimaExecucao"
-                        checked={referencia === 'ultimaExecucao'}
-                        onChange={() => setReferencia('ultimaExecucao')}
-                    />
-                    Informar a última execução
-                </label>
-            </fieldset>
+                        <label>
+                            <input
+                                type="radio"
+                                name="referencia"
+                                value="ultimaExecucao"
+                                checked={referencia === 'ultimaExecucao'}
+                                onChange={() => setReferencia('ultimaExecucao')}
+                            />
+                            Informar a última execução
+                        </label>
+                    </fieldset>
 
-            {referencia === 'ultimaExecucao' && (
-                <label>
-                    Data da última execução
-                    <input
-                        type="date"
-                        name="dataUltimaExecucao"
-                        required
-                    />
-                </label>
+                    {referencia === 'ultimaExecucao' && (
+                        <label>
+                            Data da última execução
+                                <input
+                                type="date"
+                                name="dataUltimaExecucao"
+                                defaultValue={ultimaExecucaoInformada ?? ''}
+                                required
+                            />
+                        </label>
+                    )}
+                </>
             )}
 
-            <button type="submit">Salvar tarefa</button>
+            <button type="submit">
+                {tarefa ? 'Salvar alterações' : 'Salvar tarefa'}
+            </button>
         </form>
     )
 }

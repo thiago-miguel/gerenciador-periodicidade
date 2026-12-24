@@ -7,6 +7,7 @@ interface CardTarefaProps {
   proximaData: DataISO
   atrasada: boolean
   onConcluir: (tarefaId: string) => void
+  onEditar: (tarefa: Tarefa) => void
 }
 
 export default function CardTarefa({
@@ -16,9 +17,10 @@ export default function CardTarefa({
   proximaData,
   atrasada,
   onConcluir,
+  onEditar,
 }: CardTarefaProps) {
   return (
-    <article className="card-tarefa">
+    <article className="card-tarefa" onClick={() => onEditar(tarefa)}>
       <div
         className="card-tarefa__faixa"
         style={{ backgroundColor: categoriaCor }}
@@ -33,8 +35,14 @@ export default function CardTarefa({
           Próxima execução: {proximaData}
         </p>
 
-        <button onClick={() => onConcluir(tarefa.id)}>
-          Feito
+        <button
+            type="button"
+            onClick={(event) => {
+                event.stopPropagation()
+                onConcluir(tarefa.id)
+            }}
+        >
+            Feito
         </button>
       </div>
     </article>

@@ -13,6 +13,7 @@ export interface Tarefa {
   categoriaId: string
   frequencia: Frequencia
   dataCriacao: DataISO
+  dataInicioContagem?: DataISO
   adiadaAte?: DataISO
 }
 
@@ -21,6 +22,7 @@ export interface Execucao {
   id: string
   tarefaId: string
   data: DataISO
+  origem: 'informada' | 'aplicativo'
 }
 
 export interface Categoria {

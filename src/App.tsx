@@ -37,6 +37,22 @@ export default function App() {
   const [categorias, setCategorias] = useState<Categoria[]>([])
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null)
+  const [tarefaEmEdicao, setTarefaEmEdicao] = useState<Tarefa | null>(null)
+
+  function abrirNovaTarefa() {
+    setTarefaEmEdicao(null)
+    setModalAberto(true)
+  }
+
+  function abrirEdicaoTarefa(tarefa: Tarefa) {
+    setTarefaEmEdicao(tarefa)
+    setModalAberto(true)
+  }
+
+  function fecharModal() {
+    setModalAberto(false)
+    setTarefaEmEdicao(null)
+  }
 
   useEffect(() => {
     async function carregarDados() {
@@ -72,7 +88,10 @@ export default function App() {
       .filter((execucao) => execucao.tarefaId === tarefa.id)
       .sort((a, b) => b.data.localeCompare(a.data))
 
-    const ultimaData = historico[0]?.data ?? tarefa.dataCriacao
+    const ultimaData =
+      historico[0]?.data ??
+      tarefa.dataInicioContagem ??
+      tarefa.dataCriacao
 
     const proxima = proximaData(
       ultimaData,
@@ -133,6 +152,7 @@ export default function App() {
       equipamentoId: equipamentoNovo?.id ?? dados.equipamentoId,
       frequencia: dados.frequencia,
       dataCriacao: hoje,
+      dataInicioContagem: hoje,
     }
 
     // Só cria uma execução se o usuário informou uma data anterior.
@@ -141,6 +161,7 @@ export default function App() {
           id: crypto.randomUUID(),
           tarefaId,
           data: dados.dataUltimaExecucao,
+          origem: 'informada',
         }
       : undefined
 
@@ -179,11 +200,120 @@ export default function App() {
     }
   }
 
+  async function editarTarefa(dados: DadosFormularioTarefa) {
+    if (!tarefaEmEdicao) return
+
+    const categoriaNova: Categoria | undefined = dados.novaCategoria
+      ? {
+          id: crypto.randomUUID(),
+          nome: dados.novaCategoria,
+          cor: '#6b7280',
+        }
+      : undefined
+
+    const equipamentoNovo: Equipamento | undefined = dados.novoEquipamento
+      ? {
+          id: crypto.randomUUID(),
+          nome: dados.novoEquipamento,
+        }
+      : undefined
+
+    // Atualiza os dados sem perder informações existentes da tarefa.
+    const tarefaAtualizada: Tarefa = {
+      ...tarefaEmEdicao,
+      item: dados.item,
+      categoriaId: categoriaNova?.id ?? dados.categoriaId,
+      equipamentoId: equipamentoNovo?.id ?? dados.equipamentoId,
+      frequencia: dados.frequencia,
+      dataInicioContagem:
+        dados.dataUltimaExecucao === null
+          ? hoje
+          : tarefaEmEdicao.dataInicioContagem,
+    }
+
+    // Determina se devemos substituir, remover ou preservar
+    // a última execução informada manualmente.
+    const execucaoInformada: Execucao | null | undefined =
+      permiteAlterarUltimaExecucao
+        ? dados.dataUltimaExecucao
+          ? {
+              id: crypto.randomUUID(),
+              tarefaId: tarefaEmEdicao.id,
+              data: dados.dataUltimaExecucao,
+              origem: 'informada',
+            }
+          : dados.dataUltimaExecucao === null
+            ? null
+            : undefined
+        : undefined
+
+    if (execucaoInformada && execucaoInformada.data > hoje) {
+      alert('A última execução não pode estar no futuro.')
+      return
+    }
+
+    try {
+      await repositorioDexie.salvarEdicaoTarefa({
+        tarefa: tarefaAtualizada,
+        categoria: categoriaNova,
+        equipamento: equipamentoNovo,
+        execucaoInformada,
+      })
+
+      // Atualiza a tarefa na tela.
+      setTarefas((atual) =>
+        atual.map((tarefa) =>
+          tarefa.id === tarefaAtualizada.id
+            ? tarefaAtualizada
+            : tarefa,
+        ),
+      )
+
+      // Inclui a categoria nova, se houver.
+      if (categoriaNova) {
+        setCategorias((atual) => [...atual, categoriaNova])
+      }
+
+      // Inclui o equipamento novo, se houver.
+      if (equipamentoNovo) {
+        setEquipamentos((atual) => [...atual, equipamentoNovo])
+      }
+
+      // Atualiza somente a execução informada manualmente.
+      if (execucaoInformada !== undefined) {
+        setHistoricoExecucoes((atual) => [
+          ...atual.filter(
+            (execucao) =>
+              !(
+                execucao.tarefaId === tarefaEmEdicao.id &&
+                execucao.origem === 'informada'
+              ),
+          ),
+          ...(execucaoInformada ? [execucaoInformada] : []),
+        ])
+      }
+
+      fecharModal()
+    } catch (erro) {
+      console.error('Erro ao editar tarefa:', erro)
+      alert('Não foi possível salvar as alterações. Tente novamente.')
+    }
+  }
+
+  async function salvarFormularioTarefa(dados: DadosFormularioTarefa) {
+    if (tarefaEmEdicao) {
+      await editarTarefa(dados)
+    } else {
+      await salvarTarefa(dados)
+    }
+  }
+
   async function concluirTarefa(tarefaId: string) {
     const novaExecucao: Execucao = {
       id: crypto.randomUUID(),
       tarefaId,
       data: hoje,
+      origem: 'aplicativo',
     }
 
     try {
@@ -198,10 +328,26 @@ export default function App() {
     }
   }
 
+  const historicoTarefaEmEdicao = tarefaEmEdicao
+    ? historicoExecucoes.filter(
+        (execucao) => execucao.tarefaId === tarefaEmEdicao.id,
+      )
+    : []
+
+  const ultimaExecucaoInformada = historicoTarefaEmEdicao
+    .filter((execucao) => execucao.origem === 'informada')
+    .sort((a, b) => b.data.localeCompare(a.data))[0]?.data
+
+  const permiteAlterarUltimaExecucao =
+    tarefaEmEdicao !== null &&
+    !historicoTarefaEmEdicao.some(
+      (execucao) => execucao.origem === 'aplicativo',
+    )
+
   return (
     <div className="app">
       <Cabecalho
-        onNovaTarefa={() => setModalAberto(true)}
+        onNovaTarefa={abrirNovaTarefa}
         categorias={categorias}
         categoriaFiltro={categoriaFiltro}
         onFiltrarCategoria={setCategoriaFiltro}
@@ -211,13 +357,17 @@ export default function App() {
         <div className="modal">
           <div className="modal__conteudo">
             <FormularioTarefa
+              key={tarefaEmEdicao?.id ?? 'nova'}
+              tarefa={tarefaEmEdicao ?? undefined}
               categorias={categorias}
               equipamentos={equipamentos}
-              onSalvar={salvarTarefa}
+              onSalvar={salvarFormularioTarefa}
+              ultimaExecucaoInformada={ultimaExecucaoInformada}
+              permiteAlterarUltimaExecucao={permiteAlterarUltimaExecucao}
             />
             <button
               type="button"
-              onClick={() => setModalAberto(false)}
+              onClick={fecharModal}
             >
               Fechar
             </button>
@@ -238,6 +388,7 @@ export default function App() {
               proximaData={formatarData(item.proximaData)}
               atrasada={item.atrasada}
               onConcluir={concluirTarefa}
+              onEditar={abrirEdicaoTarefa}
             />
           ))
         )}

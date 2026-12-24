@@ -60,15 +60,18 @@ export const execucoes: Execucao[] = [
     id: 'execucao-1',
     tarefaId: 'tarefa-1',
     data: '2026-05-20',
+    origem: 'informada',
   },
   {
     id: 'execucao-2',
     tarefaId: 'tarefa-2',
     data: '2026-12-10',
+    origem: 'informada',
   },
   {
     id: 'execucao-3',
     tarefaId: 'tarefa-3',
     data: '2026-10-01',
+    origem: 'informada',
   },
 ]
