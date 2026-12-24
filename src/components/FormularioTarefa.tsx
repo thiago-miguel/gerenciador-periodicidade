@@ -183,6 +183,7 @@ export default function FormularioTarefa({
                 <option value="dias">Dias</option>
                 <option value="semanas">Semanas</option>
                 <option value="meses">Meses</option>
+                <option value="anos">Anos</option>
                 </select>
             </label>
 

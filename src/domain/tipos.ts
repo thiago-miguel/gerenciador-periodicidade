@@ -3,7 +3,7 @@ export type DataISO = string
 
 export interface Frequencia {
   valor: number
-  unidade: 'dias' | 'semanas' | 'meses'
+  unidade: 'dias' | 'semanas' | 'meses' | 'anos'
 }
 
 export interface Tarefa {
