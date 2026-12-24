@@ -1,52 +1,105 @@
 import type { DataISO, Tarefa } from '../domain/tipos'
+import { useState } from 'react'
 
 interface CardTarefaProps {
-  tarefa: Tarefa
-  equipamentoNome?: string
-  categoriaCor: string
-  proximaData: DataISO
-  atrasada: boolean
-  onConcluir: (tarefaId: string) => void
-  onEditar: (tarefa: Tarefa) => void
+    tarefa: Tarefa
+    equipamentoNome?: string
+    categoriaCor: string
+    proximaData: DataISO
+    atrasada: boolean
+    onConcluir: (tarefaId: string) => void
+    onEditar: (tarefa: Tarefa) => void
+    hoje: DataISO
+    onConcluirEm: (tarefaId: string, data: DataISO) => void
 }
 
 export default function CardTarefa({
-  tarefa,
-  equipamentoNome,
-  categoriaCor,
-  proximaData,
-  atrasada,
-  onConcluir,
-  onEditar,
+    tarefa,
+    equipamentoNome,
+    categoriaCor,
+    proximaData,
+    atrasada,
+    onConcluir,
+    onEditar,
+    hoje,
+    onConcluirEm,
 }: CardTarefaProps) {
-  return (
-    <article className="card-tarefa" onClick={() => onEditar(tarefa)}>
-      <div
-        className="card-tarefa__faixa"
-        style={{ backgroundColor: categoriaCor }}
-      />
+    const [seletorAberto, setSeletorAberto] = useState(false)
+    const [dataSelecionada, setDataSelecionada] = useState<DataISO>(hoje)
+    return (
+        <article className="card-tarefa" onClick={() => onEditar(tarefa)}>
+            <div
+                className="card-tarefa__faixa"
+                style={{ backgroundColor: categoriaCor }}
+            />
 
-      <div className="card-tarefa__conteudo">
-        <h2>{tarefa.item}</h2>
+            <div className="card-tarefa__conteudo">
+                <h2>{tarefa.item}</h2>
 
-        {equipamentoNome && <p>{equipamentoNome}</p>}
+                {equipamentoNome && <p>{equipamentoNome}</p>}
 
-        <p className={atrasada ? 'data-atrasada' : 'data-prevista'}>
-          Próxima execução: {proximaData}
-        </p>
+                <p className={atrasada ? 'data-atrasada' : 'data-prevista'}>
+                    Próxima execução: {proximaData}
+                </p>
 
-        <button
-            type="button"
-            onClick={(event) => {
-                event.stopPropagation()
-                onConcluir(tarefa.id)
-            }}
-        >
-            Feito
-        </button>
-      </div>
-    </article>
-  )
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        event.stopPropagation()
+                        onConcluir(tarefa.id)
+                    }}
+                >
+                Feito
+                </button>
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        event.stopPropagation()
+                        setDataSelecionada(hoje)
+                        setSeletorAberto(true)
+                }}
+                >
+                Feito em
+                </button>
+
+                {seletorAberto && (
+                <div
+                    className="card-tarefa__registro-data"
+                    onClick={(event) => event.stopPropagation()}
+                >
+                    <label>
+                        Data em que foi feito
+                        <input
+                            type="date"
+                            value={dataSelecionada}
+                            max={hoje}
+                            required
+                            onChange={(event) => setDataSelecionada(event.target.value)}
+                        />
+                    </label>
+
+                    <button
+                        type="button"
+                        disabled={!dataSelecionada}
+                        onClick={() => {
+                            onConcluirEm(tarefa.id, dataSelecionada)
+                            setSeletorAberto(false)
+                        }}
+                    >
+                    Registrar
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setSeletorAberto(false)}
+                    >
+                    Cancelar
+                    </button>
+                </div>
+                )}
+            </div>
+        </article>
+    )
 }
 
 export {}

@@ -6,7 +6,13 @@ import FormularioTarefa, {
   type DadosFormularioTarefa,
 } from './components/FormularioTarefa'
 
-import type { Tarefa, Execucao, Categoria, Equipamento } from './domain/tipos'
+import type {
+  Tarefa,
+  Execucao,
+  Categoria,
+  Equipamento,
+  DataISO,
+} from './domain/tipos'
 import { proximaData } from './domain/datas'
 
 import { repositorioDexie } from './data/repositorioDexie'
@@ -308,11 +314,27 @@ export default function App() {
     }
   }
 
-  async function concluirTarefa(tarefaId: string) {
+  async function registrarExecucao(tarefaId: string, data: DataISO) {
+    if (data > hoje) {
+      alert('A data da execução não pode estar no futuro.')
+      return
+    }
+
+    const execucaoExistente = historicoExecucoes.some(
+      (execucao) =>
+        execucao.tarefaId === tarefaId &&
+        execucao.data === data,
+    )
+
+    if (execucaoExistente) {
+      alert('Já existe uma execução registrada para essa tarefa nessa data.')
+      return
+    }
+
     const novaExecucao: Execucao = {
       id: crypto.randomUUID(),
       tarefaId,
-      data: hoje,
+      data,
       origem: 'aplicativo',
     }
 
@@ -325,7 +347,16 @@ export default function App() {
       ])
     } catch (erro) {
       console.error('Erro ao registrar execução:', erro)
+      alert('Não foi possível registrar a execução.')
     }
+  }
+
+  async function concluirTarefa(tarefaId: string) {
+    await registrarExecucao(tarefaId, hoje)
+  }
+
+  async function concluirTarefaEm(tarefaId: string, data: DataISO) {
+    await registrarExecucao(tarefaId, data)
   }
 
   const historicoTarefaEmEdicao = tarefaEmEdicao
@@ -389,6 +420,8 @@ export default function App() {
               atrasada={item.atrasada}
               onConcluir={concluirTarefa}
               onEditar={abrirEdicaoTarefa}
+              hoje={hoje}
+              onConcluirEm={concluirTarefaEm}
             />
           ))
         )}

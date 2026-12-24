@@ -171,3 +171,18 @@ body {
 .filtro-menu button.selecionada {
   background: #f0f2f4;
 }
+
+.card-tarefa__registro-data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.card-tarefa__registro-data label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
