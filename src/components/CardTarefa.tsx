@@ -11,6 +11,8 @@ interface CardTarefaProps {
     onEditar: (tarefa: Tarefa) => void
     hoje: DataISO
     onConcluirEm: (tarefaId: string, data: DataISO) => void
+    dataPrevista: DataISO
+    onGerenciar: (tarefaId: string, dataPrevista: DataISO) => void
 }
 
 export default function CardTarefa({
@@ -23,6 +25,8 @@ export default function CardTarefa({
     onEditar,
     hoje,
     onConcluirEm,
+    dataPrevista,
+    onGerenciar,
 }: CardTarefaProps) {
     const [seletorAberto, setSeletorAberto] = useState(false)
     const [dataSelecionada, setDataSelecionada] = useState<DataISO>(hoje)
@@ -51,6 +55,7 @@ export default function CardTarefa({
                 >
                 Feito
                 </button>
+                
                 <button
                     type="button"
                     onClick={(event) => {
@@ -60,6 +65,16 @@ export default function CardTarefa({
                 }}
                 >
                 Feito em
+                </button>
+
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        event.stopPropagation()
+                        onGerenciar(tarefa.id, dataPrevista)
+                    }}
+                >
+                Opções
                 </button>
 
                 {seletorAberto && (

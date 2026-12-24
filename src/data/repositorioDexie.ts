@@ -1,4 +1,4 @@
-import type { Execucao, Tarefa, Categoria, Equipamento } from '../domain/tipos'
+import type { Execucao, Tarefa, Categoria, Equipamento, OcorrenciaIgnorada } from '../domain/tipos'
 import type { Repositorio } from './repositorio'
 import { banco } from './banco'
 
@@ -19,7 +19,46 @@ export const repositorioDexie: Repositorio = {
     },
 
     async registrarExecucao(execucao: Execucao): Promise<void> {
-        await banco.execucoes.add(execucao)
+        await banco.transaction(
+            'rw',
+            banco.execucoes,
+            banco.tarefas,
+            async () => {
+                await banco.execucoes.add(execucao)
+
+                const tarefa = await banco.tarefas.get(execucao.tarefaId)
+
+                if (tarefa?.adiadaAte) {
+                    await banco.tarefas.update(tarefa.id, {
+                        adiadaAte: undefined,
+                    })
+                }
+            },
+        )
+    },
+
+    async listarOcorrenciasIgnoradas(
+        tarefaId: string,
+    ): Promise<OcorrenciaIgnorada[]> {
+        return banco.ocorrenciasIgnoradas
+            .where('tarefaId')
+            .equals(tarefaId)
+            .toArray()
+    },
+
+    async pularOcorrencia(
+        tarefa: Tarefa,
+        ocorrencia: OcorrenciaIgnorada,
+    ): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.tarefas,
+            banco.ocorrenciasIgnoradas,
+            async () => {
+                await banco.tarefas.put(tarefa)
+                await banco.ocorrenciasIgnoradas.add(ocorrencia)
+            },
+        )
     },
 
     async listarCategorias(): Promise<Categoria[]> {

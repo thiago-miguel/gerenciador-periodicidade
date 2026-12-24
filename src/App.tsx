@@ -12,6 +12,7 @@ import type {
   Categoria,
   Equipamento,
   DataISO,
+  OcorrenciaIgnorada,
 } from './domain/tipos'
 import { proximaData } from './domain/datas'
 
@@ -44,6 +45,13 @@ export default function App() {
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null)
   const [tarefaEmEdicao, setTarefaEmEdicao] = useState<Tarefa | null>(null)
+  const [ocorrenciasIgnoradas, setOcorrenciasIgnoradas] = useState<OcorrenciaIgnorada[]>([])
+  const [ocorrenciaEmGerenciamento, setOcorrenciaEmGerenciamento] = useState<{
+    tarefa: Tarefa
+    dataPrevista: DataISO
+  } | null>(null)
+  const [modoAdiamento, setModoAdiamento] = useState(false)
+  const [dataAdiamento, setDataAdiamento] = useState<DataISO | ''>('')
 
   function abrirNovaTarefa() {
     setTarefaEmEdicao(null)
@@ -75,10 +83,17 @@ export default function App() {
           ),
         )
 
+        const ocorrencias = await Promise.all(
+          tarefasCarregadas.map((tarefa) =>
+            repositorioDexie.listarOcorrenciasIgnoradas(tarefa.id),
+          ),
+        )
+
         setTarefas(tarefasCarregadas)
         setHistoricoExecucoes(historicos.flat())
         setCategorias(categoriasCarregadas)
         setEquipamentos(equipamentosCarregados)
+        setOcorrenciasIgnoradas(ocorrencias.flat())
       } catch (erro) {
         console.error('Erro ao carregar dados:', erro)
       } finally {
@@ -90,19 +105,31 @@ export default function App() {
   }, [])
 
   const tarefasExibicao = tarefas.flatMap((tarefa) => {
-    const historico = historicoExecucoes
+    
+    if (tarefa.dataEncerramento) {
+      return []
+    }
+
+    const execucoes = historicoExecucoes
       .filter((execucao) => execucao.tarefaId === tarefa.id)
-      .sort((a, b) => b.data.localeCompare(a.data))
+      .map((execucao) => execucao.data)
 
-    const ultimaData =
-      historico[0]?.data ??
-      tarefa.dataInicioContagem ??
-      tarefa.dataCriacao
+    const ocorrencias = ocorrenciasIgnoradas
+      .filter((ocorrencia) => ocorrencia.tarefaId === tarefa.id)
+      .map((ocorrencia) => ocorrencia.dataPrevista)
 
-    const proxima = proximaData(
+    const eventos = [...execucoes, ...ocorrencias]
+
+    const ultimaData = eventos.length > 0
+      ? eventos.sort((a, b) => b.localeCompare(a))[0]
+      : tarefa.dataInicioContagem ?? tarefa.dataCriacao
+
+    const proximaCalculada = proximaData(
       ultimaData,
       tarefa.frequencia,
     )
+
+    const proxima = tarefa.adiadaAte ?? proximaCalculada
 
     const categoria = categorias.find(
       (categoria) => categoria.id === tarefa.categoriaId,
@@ -345,6 +372,15 @@ export default function App() {
         ...atual,
         novaExecucao,
       ])
+
+      setTarefas((atual) =>
+        atual.map((tarefa) =>
+          tarefa.id === tarefaId
+            ? { ...tarefa, adiadaAte: undefined }
+            : tarefa,
+        ),
+      )
+
     } catch (erro) {
       console.error('Erro ao registrar execução:', erro)
       alert('Não foi possível registrar a execução.')
@@ -357,6 +393,135 @@ export default function App() {
 
   async function concluirTarefaEm(tarefaId: string, data: DataISO) {
     await registrarExecucao(tarefaId, data)
+  }
+
+  function abrirGerenciamentoOcorrencia(
+    tarefaId: string,
+    dataPrevista: DataISO,
+  ) {
+    const tarefa = tarefas.find((item) => item.id === tarefaId)
+
+    if (!tarefa) return
+
+    setOcorrenciaEmGerenciamento({ tarefa, dataPrevista })
+    setModoAdiamento(false)
+    setDataAdiamento('')
+  }
+
+  function fecharGerenciamentoOcorrencia() {
+    setOcorrenciaEmGerenciamento(null)
+    setModoAdiamento(false)
+    setDataAdiamento('')
+  }
+
+  async function pularOcorrenciaAtual() {
+    if (!ocorrenciaEmGerenciamento) return
+
+    const { tarefa, dataPrevista } = ocorrenciaEmGerenciamento
+
+    const jaIgnorada = ocorrenciasIgnoradas.some(
+      (item) =>
+        item.tarefaId === tarefa.id &&
+        item.dataPrevista === dataPrevista,
+    )
+
+    if (jaIgnorada) {
+      alert('Essa ocorrência já foi ignorada.')
+      return
+    }
+
+    const ocorrencia: OcorrenciaIgnorada = {
+      id: crypto.randomUUID(),
+      tarefaId: tarefa.id,
+      dataPrevista,
+      dataRegistro: hoje,
+    }
+
+    const tarefaAtualizada: Tarefa = {
+      ...tarefa,
+      adiadaAte: undefined,
+    }
+
+    try {
+      await repositorioDexie.pularOcorrencia(
+        tarefaAtualizada,
+        ocorrencia,
+      )
+
+      setTarefas((atual) =>
+        atual.map((item) =>
+          item.id === tarefa.id ? tarefaAtualizada : item,
+        ),
+      )
+
+      setOcorrenciasIgnoradas((atual) => [
+        ...atual,
+        ocorrencia,
+      ])
+
+      fecharGerenciamentoOcorrencia()
+    } catch (erro) {
+      console.error('Erro ao pular ocorrência:', erro)
+      alert('Não foi possível pular essa ocorrência.')
+    }
+  }
+
+  async function adiarOcorrenciaAtual() {
+    if (!ocorrenciaEmGerenciamento || !dataAdiamento) return
+
+    const { tarefa, dataPrevista } = ocorrenciaEmGerenciamento
+
+    if (dataAdiamento <= hoje || dataAdiamento <= dataPrevista) {
+      alert('Escolha uma data posterior a hoje e à data prevista atual.')
+      return
+    }
+
+    const tarefaAtualizada: Tarefa = {
+      ...tarefa,
+      adiadaAte: dataAdiamento,
+    }
+
+    try {
+      await repositorioDexie.salvarTarefa(tarefaAtualizada)
+
+      setTarefas((atual) =>
+        atual.map((item) =>
+          item.id === tarefa.id ? tarefaAtualizada : item,
+        ),
+      )
+
+      fecharGerenciamentoOcorrencia()
+    } catch (erro) {
+      console.error('Erro ao adiar ocorrência:', erro)
+      alert('Não foi possível adiar essa ocorrência.')
+    }
+  }
+
+  async function encerrarRecorrencia() {
+    if (!ocorrenciaEmGerenciamento) return
+
+    const { tarefa } = ocorrenciaEmGerenciamento
+
+    const tarefaAtualizada: Tarefa = {
+      ...tarefa,
+      dataEncerramento: hoje,
+      adiadaAte: undefined,
+    }
+
+    try {
+      await repositorioDexie.salvarTarefa(tarefaAtualizada)
+
+      setTarefas((atual) =>
+        atual.map((item) =>
+          item.id === tarefa.id ? tarefaAtualizada : item,
+        ),
+      )
+
+      fecharGerenciamentoOcorrencia()
+    } catch (erro) {
+      console.error('Erro ao encerrar recorrência:', erro)
+      alert('Não foi possível encerrar essa tarefa.')
+    }
   }
 
   const historicoTarefaEmEdicao = tarefaEmEdicao
@@ -406,6 +571,88 @@ export default function App() {
         </div>
       )}
 
+      {ocorrenciaEmGerenciamento && (
+        <div className="modal">
+          <div className="modal__conteudo">
+            <h2>Gerenciar ocorrência</h2>
+
+            <p>
+              <strong>{ocorrenciaEmGerenciamento.tarefa.item}</strong>
+            </p>
+
+            <p>
+              Data prevista:{' '}
+              {formatarData(ocorrenciaEmGerenciamento.dataPrevista)}
+            </p>
+
+            <hr />
+
+            {!modoAdiamento ? (
+              <>
+                <button
+                  type="button"
+                  onClick={pularOcorrenciaAtual}
+                >
+                  Pular esta ocorrência
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setModoAdiamento(true)}
+                >
+                  Adiar ocorrência
+                </button>
+
+                <button
+                  type="button"
+                  onClick={encerrarRecorrencia}
+                >
+                  Encerrar esta tarefa e todas as seguintes
+                </button>
+              </>
+            ) : (
+              <>
+                <label>
+                  Nova data da ocorrência
+                  <input
+                    type="date"
+                    value={dataAdiamento}
+                    min={hoje}
+                    onChange={(event) =>
+                      setDataAdiamento(event.target.value)
+                    }
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={adiarOcorrenciaAtual}
+                >
+                  Confirmar adiamento
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoAdiamento(false)
+                    setDataAdiamento('')
+                  }}
+                >
+                  Voltar
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={fecharGerenciamentoOcorrencia}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
       <main className="lista-tarefas">
         {carregando ? (
           <p>Carregando tarefas...</p>
@@ -422,6 +669,8 @@ export default function App() {
               onEditar={abrirEdicaoTarefa}
               hoje={hoje}
               onConcluirEm={concluirTarefaEm}
+              dataPrevista={item.proximaData}
+              onGerenciar={abrirGerenciamentoOcorrencia}
             />
           ))
         )}

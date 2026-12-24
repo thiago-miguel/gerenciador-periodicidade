@@ -1,4 +1,10 @@
-import type { Execucao, Tarefa, Categoria, Equipamento } from '../domain/tipos'
+import type {
+  Execucao,
+  Tarefa,
+  Categoria,
+  Equipamento,
+  OcorrenciaIgnorada,
+} from '../domain/tipos'
 
 /**
  * As telas acessam os dados só por esta interface.
@@ -30,4 +36,11 @@ export interface Repositorio {
     equipamento?: Equipamento
     execucaoInformada?: Execucao | null
   }): Promise<void>
+
+  listarOcorrenciasIgnoradas(tarefaId: string): Promise<OcorrenciaIgnorada[]>
+
+  pularOcorrencia(
+    tarefa: Tarefa,
+    ocorrencia: OcorrenciaIgnorada,
+  ): Promise<void>
 }
