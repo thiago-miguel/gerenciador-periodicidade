@@ -23,7 +23,7 @@ export default function Cabecalho({
 
   return (
     <header className="cabecalho">
-      <h1>Trocas</h1>
+      <h1>Tarefas</h1>
 
       <div className="acoes">
         <div className="filtro-container">
