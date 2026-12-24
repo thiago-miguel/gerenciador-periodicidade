@@ -135,3 +135,39 @@ body {
 .modal__conteudo h2 {
   margin-top: 0;
 }
+
+.filtro-container {
+  position: relative;
+}
+
+.filtro-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid #d8dbe0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.filtro-menu button {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #1f2328;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.filtro-menu button:hover,
+.filtro-menu button.selecionada {
+  background: #f0f2f4;
+}

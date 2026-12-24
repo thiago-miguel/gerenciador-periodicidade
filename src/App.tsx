@@ -36,6 +36,7 @@ export default function App() {
   const [modalAberto, setModalAberto] = useState(false)
   const [categorias, setCategorias] = useState<Categoria[]>([])
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
+  const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null)
 
   useEffect(() => {
     async function carregarDados() {
@@ -98,6 +99,12 @@ export default function App() {
   tarefasExibicao.sort((a, b) =>
     a.proximaData.localeCompare(b.proximaData),
   )
+
+  const tarefasFiltradas = categoriaFiltro
+    ? tarefasExibicao.filter(
+        (item) => item.tarefa.categoriaId === categoriaFiltro,
+      )
+  : tarefasExibicao
 
   async function salvarTarefa(dados: DadosFormularioTarefa) {
     // Cria uma categoria nova, se necessário.
@@ -193,7 +200,12 @@ export default function App() {
 
   return (
     <div className="app">
-      <Cabecalho onNovaTarefa={() => setModalAberto(true)} />
+      <Cabecalho
+        onNovaTarefa={() => setModalAberto(true)}
+        categorias={categorias}
+        categoriaFiltro={categoriaFiltro}
+        onFiltrarCategoria={setCategoriaFiltro}
+      />
 
       {modalAberto && (
         <div className="modal">
@@ -217,7 +229,7 @@ export default function App() {
         {carregando ? (
           <p>Carregando tarefas...</p>
         ) : (
-          tarefasExibicao.map((item) => (
+          tarefasFiltradas.map((item) => (
             <CardTarefa
               key={item.tarefa.id}
               tarefa={item.tarefa}
