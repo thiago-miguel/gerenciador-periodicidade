@@ -124,6 +124,7 @@ export default function FormularioTarefa({
                     name="equipamentoId"
                     value={equipamentoSelecionado}
                     onChange={(event) => setEquipamentoSelecionado(event.target.value)}
+                    disabled={Boolean(tarefa)}
                 >
                     <option value="">Nenhum equipamento</option>
 
@@ -136,6 +137,12 @@ export default function FormularioTarefa({
                     <option value="__novo__">Novo equipamento</option>
                 </select>
             </label>
+
+            {tarefa && (
+                <small>
+                    O equipamento não pode ser alterado após a criação da tarefa.
+                </small>
+            )}
 
             {equipamentoSelecionado === '__novo__' && (
                 <label>
