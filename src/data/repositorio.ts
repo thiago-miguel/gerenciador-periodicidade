@@ -16,4 +16,11 @@ export interface Repositorio {
 
   listarEquipamentos(): Promise<Equipamento[]>
   salvarEquipamento(equipamento: Equipamento): Promise<void>
+
+  salvarCadastroTarefa(dados: {
+    tarefa: Tarefa
+    categoria?: Categoria
+    equipamento?: Equipamento
+    execucao?: Execucao
+  }): Promise<void>
 }

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 
 import Cabecalho from './components/Cabecalho'
 import CardTarefa from './components/CardTarefa'
-import FormularioTarefa from './components/FormularioTarefa'
+import FormularioTarefa, {
+  type DadosFormularioTarefa,
+} from './components/FormularioTarefa'
 
 import type { Tarefa, Execucao, Categoria, Equipamento } from './domain/tipos'
 import { proximaData } from './domain/datas'
@@ -97,6 +99,79 @@ export default function App() {
     a.proximaData.localeCompare(b.proximaData),
   )
 
+  async function salvarTarefa(dados: DadosFormularioTarefa) {
+    // Cria uma categoria nova, se necessário.
+    const categoriaNova: Categoria | undefined = dados.novaCategoria
+      ? {
+          id: crypto.randomUUID(),
+          nome: dados.novaCategoria,
+          cor: '#6b7280',
+        }
+      : undefined
+
+    // Cria um equipamento novo, se necessário.
+    const equipamentoNovo: Equipamento | undefined = dados.novoEquipamento
+      ? {
+          id: crypto.randomUUID(),
+          nome: dados.novoEquipamento,
+        }
+      : undefined
+
+    const tarefaId = crypto.randomUUID()
+
+    const tarefa: Tarefa = {
+      id: tarefaId,
+      item: dados.item,
+      categoriaId: categoriaNova?.id ?? dados.categoriaId,
+      equipamentoId: equipamentoNovo?.id ?? dados.equipamentoId,
+      frequencia: dados.frequencia,
+      dataCriacao: hoje,
+    }
+
+    // Só cria uma execução se o usuário informou uma data anterior.
+    const execucao: Execucao | undefined = dados.dataUltimaExecucao
+      ? {
+          id: crypto.randomUUID(),
+          tarefaId,
+          data: dados.dataUltimaExecucao,
+        }
+      : undefined
+
+    if (dados.dataUltimaExecucao && dados.dataUltimaExecucao > hoje) {
+      alert('A última execução não pode estar no futuro.')
+      return
+    }
+
+    try {
+      await repositorioDexie.salvarCadastroTarefa({
+        tarefa,
+        categoria: categoriaNova,
+        equipamento: equipamentoNovo,
+        execucao,
+      })
+
+      // Atualiza os estados do aplicativo.
+      setTarefas((atual) => [...atual, tarefa])
+
+      if (categoriaNova) {
+        setCategorias((atual) => [...atual, categoriaNova])
+      }
+
+      if (equipamentoNovo) {
+        setEquipamentos((atual) => [...atual, equipamentoNovo])
+      }
+
+      if (execucao) {
+        setHistoricoExecucoes((atual) => [...atual, execucao])
+      }
+
+      setModalAberto(false)
+    } catch (erro) {
+      console.error('Erro ao salvar tarefa:', erro)
+      alert('Não foi possível salvar a tarefa. Tente novamente.')
+    }
+  }
+
   async function concluirTarefa(tarefaId: string) {
     const novaExecucao: Execucao = {
       id: crypto.randomUUID(),
@@ -123,7 +198,11 @@ export default function App() {
       {modalAberto && (
         <div className="modal">
           <div className="modal__conteudo">
-            <FormularioTarefa categorias={categorias} />
+            <FormularioTarefa
+              categorias={categorias}
+              equipamentos={equipamentos}
+              onSalvar={salvarTarefa}
+            />
             <button
               type="button"
               onClick={() => setModalAberto(false)}

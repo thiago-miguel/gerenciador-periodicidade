@@ -37,4 +37,34 @@ export const repositorioDexie: Repositorio = {
     async salvarEquipamento(equipamento: Equipamento): Promise<void> {
         await banco.equipamentos.put(equipamento)
     },
+
+    async salvarCadastroTarefa(dados: {
+        tarefa: Tarefa
+        categoria?: Categoria
+        equipamento?: Equipamento
+        execucao?: Execucao
+    }): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.tarefas,
+            banco.execucoes,
+            banco.categorias,
+            banco.equipamentos,
+            async () => {
+            if (dados.categoria) {
+                await banco.categorias.add(dados.categoria)
+            }
+
+            if (dados.equipamento) {
+                await banco.equipamentos.add(dados.equipamento)
+            }
+
+            await banco.tarefas.add(dados.tarefa)
+
+            if (dados.execucao) {
+                await banco.execucoes.add(dados.execucao)
+            }
+            },
+        )
+    },
 }

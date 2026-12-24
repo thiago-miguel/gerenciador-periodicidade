@@ -1,17 +1,92 @@
-import { useState } from 'react'
+import { useState, type SubmitEvent } from 'react'
+import type {
+    Categoria,
+    Equipamento,
+    Frequencia,
+    DataISO,
+} from '../domain/tipos'
 
-import type { Categoria } from '../domain/tipos'
+export interface DadosFormularioTarefa {
+    item: string
+    categoriaId: string
+    novaCategoria?: string
+    equipamentoId?: string
+    novoEquipamento?: string
+    frequencia: Frequencia
+    dataUltimaExecucao?: DataISO
+}
 
 interface FormularioTarefaProps {
     categorias: Categoria[]
+    equipamentos: Equipamento[]
+    onSalvar: (dados: DadosFormularioTarefa) => void
 }
 
-export default function FormularioTarefa({ categorias }: FormularioTarefaProps) {
+export default function FormularioTarefa({
+    categorias,
+    equipamentos,
+    onSalvar,
+}: FormularioTarefaProps) {
     const [referencia, setReferencia] = useState<'hoje' | 'ultimaExecucao'>('hoje')
     const [categoriaSelecionada, setCategoriaSelecionada] = useState('')
     const [nomeCategoria, setNomeCategoria] = useState('')
+    const [equipamentoSelecionado, setEquipamentoSelecionado] = useState('')
+    const [nomeEquipamento, setNomeEquipamento] = useState('')
+
+    function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault()
+
+        const formulario = new FormData(event.currentTarget)
+
+        const item = String(formulario.get('item') ?? '').trim()
+        const valorFrequencia = Number(formulario.get('frequencia'))
+        const unidade = formulario.get('unidade') as Frequencia['unidade']
+
+        const novaCategoria =
+            categoriaSelecionada === 'outros'
+                ? nomeCategoria.trim()
+                : undefined
+
+        const novoEquipamento =
+            equipamentoSelecionado === '__novo__'
+                ? nomeEquipamento.trim()
+                : undefined
+
+        if (!item || !novaCategoria && categoriaSelecionada === 'outros' ||
+            !novoEquipamento && equipamentoSelecionado === '__novo__') {
+            alert('Preencha os campos obrigatórios.')
+            return
+        }
+
+        if (!Number.isInteger(valorFrequencia) || valorFrequencia < 1) {
+            alert('Informe uma frequência válida.')
+            return
+        }
+
+        const dataUltimaExecucao =
+            referencia === 'ultimaExecucao'
+                ? formulario.get('dataUltimaExecucao') as DataISO
+                : undefined
+
+        onSalvar({
+            item,
+            categoriaId: categoriaSelecionada,
+            novaCategoria,
+            equipamentoId:
+                equipamentoSelecionado && equipamentoSelecionado !== '__novo__'
+                    ? equipamentoSelecionado
+                    : undefined,
+            novoEquipamento,
+            frequencia: {
+                valor: valorFrequencia,
+                unidade,
+            },
+            dataUltimaExecucao,
+        })
+    }
+
     return (
-        <form>
+        <form onSubmit={handleSubmit}>
             <h2>Nova tarefa</h2>
 
             <label>
@@ -26,12 +101,36 @@ export default function FormularioTarefa({ categorias }: FormularioTarefaProps) 
 
             <label>
                 Equipamento
-                <input
-                    type="text"
-                    name="equipamento"
-                    placeholder="Ex.: Purificador de água"
-                />
+                <select
+                    name="equipamentoId"
+                    value={equipamentoSelecionado}
+                    onChange={(event) => setEquipamentoSelecionado(event.target.value)}
+                >
+                    <option value="">Nenhum equipamento</option>
+
+                    {equipamentos.map((equipamento) => (
+                        <option key={equipamento.id} value={equipamento.id}>
+                            {equipamento.nome}
+                        </option>
+                    ))}
+
+                    <option value="__novo__">Novo equipamento</option>
+                </select>
             </label>
+
+            {equipamentoSelecionado === '__novo__' && (
+                <label>
+                    Nome do equipamento
+                    <input
+                        type="text"
+                        name="novoEquipamento"
+                        value={nomeEquipamento}
+                        onChange={(event) => setNomeEquipamento(event.target.value)}
+                        placeholder="Ex.: PlayStation 5"
+                        required
+                    />
+                </label>
+            )}
 
             <label>
                 Categoria
