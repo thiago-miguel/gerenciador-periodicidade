@@ -9,6 +9,8 @@ import FormularioTarefa, {
 import type {
   Tarefa,
   Execucao,
+  Ocorrencia,
+  ExecucaoLegada,
   Categoria,
   Equipamento,
   DataISO,
@@ -38,7 +40,7 @@ export default function App() {
   const hoje = obterHoje()
 
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
-  const [historicoExecucoes, setHistoricoExecucoes] = useState<Execucao[]>([])
+  const [historicoExecucoes, setHistoricoExecucoes] = useState<ExecucaoLegada[]>([])
   const [carregando, setCarregando] = useState(true)
   const [modalAberto, setModalAberto] = useState(false)
   const [categorias, setCategorias] = useState<Categoria[]>([])
@@ -159,7 +161,6 @@ export default function App() {
   : tarefasExibicao
 
   async function salvarTarefa(dados: DadosFormularioTarefa) {
-    // Cria uma categoria nova, se necessário.
     const categoriaNova: Categoria | undefined = dados.novaCategoria
       ? {
           id: crypto.randomUUID(),
@@ -168,7 +169,6 @@ export default function App() {
         }
       : undefined
 
-    // Cria um equipamento novo, se necessário.
     const equipamentoNovo: Equipamento | undefined = dados.novoEquipamento
       ? {
           id: crypto.randomUUID(),
@@ -178,6 +178,13 @@ export default function App() {
 
     const tarefaId = crypto.randomUUID()
 
+    const dataReferencia = dados.dataUltimaExecucao ?? hoje
+
+    if (dataReferencia > hoje) {
+      alert('A última execução não pode estar no futuro.')
+      return
+    }
+
     const tarefa: Tarefa = {
       id: tarefaId,
       item: dados.item,
@@ -185,33 +192,62 @@ export default function App() {
       equipamentoId: equipamentoNovo?.id ?? dados.equipamentoId,
       frequencia: dados.frequencia,
       dataCriacao: hoje,
-      dataInicioContagem: hoje,
+      dataInicioContagem: dataReferencia,
     }
 
-    // Só cria uma execução se o usuário informou uma data anterior.
-    const execucao: Execucao | undefined = dados.dataUltimaExecucao
-      ? {
-          id: crypto.randomUUID(),
-          tarefaId,
-          data: dados.dataUltimaExecucao,
-          origem: 'informada',
-        }
-      : undefined
+    // Calcula a primeira ocorrência pendente.
+    const proxima = proximaData(
+      dataReferencia,
+      tarefa.frequencia,
+    )
 
-    if (dados.dataUltimaExecucao && dados.dataUltimaExecucao > hoje) {
-      alert('A última execução não pode estar no futuro.')
-      return
+    const ocorrenciaPendente: Ocorrencia = {
+      id: crypto.randomUUID(),
+      tarefaId,
+      item: tarefa.item,
+      categoriaId: tarefa.categoriaId,
+      equipamentoId: tarefa.equipamentoId,
+      dataPrevistaOriginal: proxima,
+      dataPrevista: proxima,
+      dataCriacao: hoje,
+      situacao: 'pendente',
     }
+
+    // Se o usuário informou uma última execução,
+    // criamos uma ocorrência histórica e sua execução.
+    const ocorrenciaHistorica: Ocorrencia | undefined =
+      dados.dataUltimaExecucao
+        ? {
+            id: crypto.randomUUID(),
+            tarefaId,
+            item: tarefa.item,
+            categoriaId: tarefa.categoriaId,
+            equipamentoId: tarefa.equipamentoId,
+            dataCriacao: hoje,
+            situacao: 'concluida',
+          }
+        : undefined
+
+    const execucaoInformada: Execucao | undefined =
+      ocorrenciaHistorica && dados.dataUltimaExecucao
+        ? {
+            id: crypto.randomUUID(),
+            ocorrenciaId: ocorrenciaHistorica.id,
+            data: dados.dataUltimaExecucao,
+            origem: 'informada',
+          }
+        : undefined
 
     try {
-      await repositorioDexie.salvarCadastroTarefa({
+      await repositorioDexie.salvarCadastroTarefaComOcorrencias({
         tarefa,
         categoria: categoriaNova,
         equipamento: equipamentoNovo,
-        execucao,
+        ocorrenciaPendente,
+        ocorrenciaHistorica,
+        execucaoInformada,
       })
 
-      // Atualiza os estados do aplicativo.
       setTarefas((atual) => [...atual, tarefa])
 
       if (categoriaNova) {
@@ -220,10 +256,6 @@ export default function App() {
 
       if (equipamentoNovo) {
         setEquipamentos((atual) => [...atual, equipamentoNovo])
-      }
-
-      if (execucao) {
-        setHistoricoExecucoes((atual) => [...atual, execucao])
       }
 
       setModalAberto(false)
@@ -266,7 +298,7 @@ export default function App() {
 
     // Determina se devemos substituir, remover ou preservar
     // a última execução informada manualmente.
-    const execucaoInformada: Execucao | null | undefined =
+    const execucaoInformada: ExecucaoLegada | null | undefined =
       permiteAlterarUltimaExecucao
         ? dados.dataUltimaExecucao
           ? {
@@ -358,7 +390,7 @@ export default function App() {
       return
     }
 
-    const novaExecucao: Execucao = {
+    const novaExecucao: ExecucaoLegada = {
       id: crypto.randomUUID(),
       tarefaId,
       data,

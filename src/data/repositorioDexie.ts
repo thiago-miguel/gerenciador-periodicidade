@@ -1,5 +1,13 @@
-import type { Execucao, Tarefa, Categoria, Equipamento, OcorrenciaIgnorada } from '../domain/tipos'
-import type { Repositorio } from './repositorio'
+import type {
+  Execucao,
+  ExecucaoLegada,
+  Tarefa,
+  Categoria,
+  Equipamento,
+  Ocorrencia,
+  OcorrenciaIgnorada,
+} from '../domain/tipos'
+import type { Repositorio, CadastroTarefaComOcorrencias } from './repositorio'
 import { banco } from './banco'
 
 export const repositorioDexie: Repositorio = {
@@ -11,14 +19,14 @@ export const repositorioDexie: Repositorio = {
         await banco.tarefas.put(tarefa)
     },
 
-    async listarExecucoes(tarefaId: string): Promise<Execucao[]> {
+    async listarExecucoes(tarefaId: string): Promise<ExecucaoLegada[]> {
         return banco.execucoes
         .where('tarefaId')
         .equals(tarefaId)
         .toArray()
     },
 
-    async registrarExecucao(execucao: Execucao): Promise<void> {
+    async registrarExecucao(execucao: ExecucaoLegada): Promise<void> {
         await banco.transaction(
             'rw',
             banco.execucoes,
@@ -81,7 +89,7 @@ export const repositorioDexie: Repositorio = {
         tarefa: Tarefa
         categoria?: Categoria
         equipamento?: Equipamento
-        execucao?: Execucao
+        execucao?: ExecucaoLegada
     }): Promise<void> {
         await banco.transaction(
             'rw',
@@ -111,7 +119,7 @@ export const repositorioDexie: Repositorio = {
         tarefa: Tarefa
         categoria?: Categoria
         equipamento?: Equipamento
-        execucaoInformada?: Execucao | null
+        execucaoInformada?: ExecucaoLegada | null
     }): Promise<void> {
         await banco.transaction(
             'rw',
@@ -140,6 +148,121 @@ export const repositorioDexie: Repositorio = {
                     if (dados.execucaoInformada) {
                         await banco.execucoes.add(dados.execucaoInformada)
                     }
+                }
+            },
+        )
+    },
+
+    async listarOcorrencias(tarefaId: string): Promise<Ocorrencia[]> {
+        return banco.ocorrencias
+            .where('tarefaId')
+            .equals(tarefaId)
+            .toArray()
+    },
+
+    async salvarOcorrencia(ocorrencia: Ocorrencia): Promise<void> {
+        await banco.ocorrencias.put(ocorrencia)
+    },
+
+    async listarExecucoesPorOcorrencia(
+        ocorrenciaId: string,
+    ): Promise<Execucao[]> {
+        return banco.execucoesPorOcorrencia
+            .where('ocorrenciaId')
+            .equals(ocorrenciaId)
+            .toArray()
+    },
+
+    async registrarExecucaoPorOcorrencia(
+        execucao: Execucao,
+    ): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.execucoesPorOcorrencia,
+            banco.ocorrencias,
+            async () => {
+                const ocorrencia = await banco.ocorrencias.get(
+                    execucao.ocorrenciaId,
+                )
+
+                if (!ocorrencia) {
+                    throw new Error('Ocorrência não encontrada.')
+                }
+
+                if (ocorrencia.situacao !== 'pendente') {
+                    throw new Error('Essa ocorrência não está pendente.')
+                }
+
+                const quantidadeExecucoes =
+                    await banco.execucoesPorOcorrencia
+                    .where('ocorrenciaId')
+                    .equals(execucao.ocorrenciaId)
+                    .count()
+
+                if (quantidadeExecucoes > 0) {
+                    throw new Error('Essa ocorrência já possui uma execução.')
+                }
+
+                await banco.execucoesPorOcorrencia.add(execucao)
+
+                await banco.ocorrencias.update(ocorrencia.id, {
+                    situacao: 'concluida',
+                })
+            },
+        )
+    },
+
+    async salvarCadastroTarefaComOcorrencias(
+        dados: CadastroTarefaComOcorrencias,
+    ): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.tarefas,
+            banco.categorias,
+            banco.equipamentos,
+            banco.ocorrencias,
+            banco.execucoesPorOcorrencia,
+            async () => {
+                if (dados.ocorrenciaPendente.tarefaId !== dados.tarefa.id || dados.ocorrenciaPendente.situacao !== 'pendente') {
+                    throw new Error('Ocorrência pendente inválida.')
+                }
+
+                if (dados.categoria) {
+                    await banco.categorias.put(dados.categoria)
+                }
+
+                if (dados.equipamento) {
+                    await banco.equipamentos.put(dados.equipamento)
+                }
+
+                await banco.tarefas.add(dados.tarefa)
+
+                await banco.ocorrencias.add(dados.ocorrenciaPendente)
+
+                if (dados.ocorrenciaHistorica) {
+                    if (
+                    dados.ocorrenciaHistorica.tarefaId !== dados.tarefa.id ||
+                    dados.ocorrenciaHistorica.situacao !== 'concluida'
+                    ) {
+                    throw new Error('Ocorrência histórica inválida.')
+                    }
+
+                    if (
+                        !dados.execucaoInformada ||
+                        dados.execucaoInformada.ocorrenciaId !==
+                        dados.ocorrenciaHistorica.id
+                    ) {
+                        throw new Error('Execução informada inválida.')
+                    }
+
+                    await banco.ocorrencias.add(dados.ocorrenciaHistorica)
+                    await banco.execucoesPorOcorrencia.add(
+                        dados.execucaoInformada,
+                    )
+                } else if (dados.execucaoInformada) {
+                    throw new Error(
+                        'Não é possível registrar execução sem ocorrência histórica.',
+                    )
                 }
             },
         )

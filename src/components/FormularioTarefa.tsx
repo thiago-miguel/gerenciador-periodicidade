@@ -45,7 +45,7 @@ export default function FormularioTarefa({
         tarefa?.equipamentoId ?? ''
     )
     const [nomeEquipamento, setNomeEquipamento] = useState('')
-    const podeAlterarReferencia = permiteAlterarUltimaExecucao ?? !tarefa
+    const podeAlterarReferencia = !tarefa || permiteAlterarUltimaExecucao === true
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()

@@ -1,4 +1,4 @@
-import type { Tarefa, Execucao, Categoria, Equipamento } from '../domain/tipos'
+import type { Tarefa, ExecucaoLegada, Categoria, Equipamento } from '../domain/tipos'
 
 export const categorias: Categoria[] = [
   {
@@ -55,7 +55,7 @@ export const tarefas: Tarefa[] = [
   },
 ]
 
-export const execucoes: Execucao[] = [
+export const execucoes: ExecucaoLegada[] = [
   {
     id: 'execucao-1',
     tarefaId: 'tarefa-1',
