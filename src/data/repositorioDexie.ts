@@ -173,41 +173,77 @@ export const repositorioDexie: Repositorio = {
             .toArray()
     },
 
-    async registrarExecucaoPorOcorrencia(
+    async concluirOcorrencia(
         execucao: Execucao,
+        proximaOcorrencia: Ocorrencia,
     ): Promise<void> {
         await banco.transaction(
             'rw',
             banco.execucoesPorOcorrencia,
             banco.ocorrencias,
             async () => {
-                const ocorrencia = await banco.ocorrencias.get(
+                const ocorrenciaAtual = await banco.ocorrencias.get(
                     execucao.ocorrenciaId,
                 )
 
-                if (!ocorrencia) {
+                if (!ocorrenciaAtual) {
                     throw new Error('Ocorrência não encontrada.')
                 }
 
-                if (ocorrencia.situacao !== 'pendente') {
+                if (ocorrenciaAtual.situacao !== 'pendente') {
                     throw new Error('Essa ocorrência não está pendente.')
                 }
 
-                const quantidadeExecucoes =
-                    await banco.execucoesPorOcorrencia
-                    .where('ocorrenciaId')
-                    .equals(execucao.ocorrenciaId)
-                    .count()
-
-                if (quantidadeExecucoes > 0) {
-                    throw new Error('Essa ocorrência já possui uma execução.')
+                if (
+                    proximaOcorrencia.tarefaId !== ocorrenciaAtual.tarefaId ||
+                    proximaOcorrencia.situacao !== 'pendente' ||
+                    proximaOcorrencia.id === ocorrenciaAtual.id
+                ) {
+                    throw new Error('Próxima ocorrência inválida.')
                 }
 
+                // Garante que exista somente uma ocorrência pendente
+                // para essa sequência.
+                const ocorrenciasPendentes = await banco.ocorrencias
+                    .where('tarefaId')
+                    .equals(ocorrenciaAtual.tarefaId)
+                    .filter((item) => item.situacao === 'pendente')
+                    .toArray()
+
+                if (
+                    ocorrenciasPendentes.length !== 1 ||
+                    ocorrenciasPendentes[0].id !== ocorrenciaAtual.id
+                ) {
+                    throw new Error('A sequência possui ocorrências pendentes inválidas.')
+                }
+
+                // Impede duas execuções da mesma tarefa na mesma data.
+                const idsOcorrencias = await banco.ocorrencias
+                    .where('tarefaId')
+                    .equals(ocorrenciaAtual.tarefaId)
+                    .primaryKeys()
+
+                const execucoesAnteriores = await banco.execucoesPorOcorrencia
+                    .where('ocorrenciaId')
+                    .anyOf(idsOcorrencias)
+                    .toArray()
+
+                if (execucoesAnteriores.some((item) => item.data === execucao.data)) {
+                    throw new Error(
+                        'Já existe uma execução registrada nessa data para essa tarefa.',
+                    )
+                }
+
+                // Registra a execução.
                 await banco.execucoesPorOcorrencia.add(execucao)
 
-                await banco.ocorrencias.update(ocorrencia.id, {
+                // Conclui a ocorrência atual.
+                await banco.ocorrencias.update(ocorrenciaAtual.id, {
                     situacao: 'concluida',
                 })
+
+                // Cria o próximo ciclo.
+                await banco.ocorrencias.add(proximaOcorrencia)
             },
         )
     },

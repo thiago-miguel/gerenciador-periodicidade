@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 interface CardTarefaProps {
     tarefa: Tarefa
+    ocorrenciaId: string
     equipamentoNome?: string
     categoriaCor: string
     proximaData: DataISO
@@ -18,6 +19,7 @@ interface CardTarefaProps {
 
 export default function CardTarefa({
   tarefa,
+  ocorrenciaId,
   item,
   equipamentoNome,
   categoriaCor,
@@ -52,7 +54,7 @@ export default function CardTarefa({
                     type="button"
                     onClick={(event) => {
                         event.stopPropagation()
-                        onConcluir(tarefa.id)
+                        onConcluir(ocorrenciaId)
                     }}
                 >
                 Feito
@@ -99,7 +101,7 @@ export default function CardTarefa({
                         type="button"
                         disabled={!dataSelecionada}
                         onClick={() => {
-                            onConcluirEm(tarefa.id, dataSelecionada)
+                            onConcluirEm(ocorrenciaId, dataSelecionada)
                             setSeletorAberto(false)
                         }}
                     >

@@ -29,7 +29,7 @@ export interface Repositorio {
   registrarExecucao(execucao: ExecucaoLegada): Promise<void>
 
   listarExecucoesPorOcorrencia(ocorrenciaId: string): Promise<Execucao[]>
-  registrarExecucaoPorOcorrencia(execucao: Execucao): Promise<void>
+  concluirOcorrencia(execucao: Execucao, proximaOcorrencia: Ocorrencia, ): Promise<void>
 
   listarCategorias(): Promise<Categoria[]>
   salvarCategoria(categoria: Categoria): Promise<void>

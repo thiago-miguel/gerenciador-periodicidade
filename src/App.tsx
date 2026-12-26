@@ -48,6 +48,7 @@ export default function App() {
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null)
   const [tarefaEmEdicao, setTarefaEmEdicao] = useState<Tarefa | null>(null)
+  const [execucoesPorOcorrencia, setExecucoesPorOcorrencia] = useState<Execucao[]>([])
   const [ocorrenciasIgnoradas, setOcorrenciasIgnoradas] = useState<OcorrenciaIgnorada[]>([])
   const [ocorrenciaEmGerenciamento, setOcorrenciaEmGerenciamento] = useState<{
     tarefa: Tarefa
@@ -98,8 +99,17 @@ export default function App() {
           ),
         )
 
+        const todasOcorrencias = ocorrenciasPorTarefa.flat()
+
+        const execucoesCarregadas = await Promise.all(
+          todasOcorrencias.map((ocorrencia) =>
+            repositorioDexie.listarExecucoesPorOcorrencia(ocorrencia.id),
+          ),
+        )
+
         setTarefas(tarefasCarregadas)
         setOcorrencias(ocorrenciasPorTarefa.flat())
+        setExecucoesPorOcorrencia(execucoesCarregadas.flat())
         setHistoricoExecucoes(historicos.flat())
         setCategorias(categoriasCarregadas)
         setEquipamentos(equipamentosCarregados)
@@ -383,58 +393,134 @@ export default function App() {
     }
   }
 
-  async function registrarExecucao(tarefaId: string, data: DataISO) {
+  async function registrarConclusao(
+    ocorrenciaId: string,
+    data: DataISO,
+  ) {
     if (data > hoje) {
       alert('A data da execução não pode estar no futuro.')
       return
     }
 
-    const execucaoExistente = historicoExecucoes.some(
-      (execucao) =>
-        execucao.tarefaId === tarefaId &&
-        execucao.data === data,
+    const ocorrenciaAtual = ocorrencias.find(
+      (item) => item.id === ocorrenciaId,
     )
 
-    if (execucaoExistente) {
-      alert('Já existe uma execução registrada para essa tarefa nessa data.')
+    if (!ocorrenciaAtual || ocorrenciaAtual.situacao !== 'pendente') {
+      alert('Essa ocorrência não está disponível para conclusão.')
       return
     }
 
-    const novaExecucao: ExecucaoLegada = {
+    const tarefa = tarefas.find(
+      (item) => item.id === ocorrenciaAtual.tarefaId,
+    )
+
+    if (!tarefa || tarefa.dataEncerramento) {
+      alert('A tarefa não está disponível.')
+      return
+    }
+
+    // Identifica todas as ocorrências dessa sequência.
+    const idsOcorrencias = ocorrencias
+      .filter((item) => item.tarefaId === tarefa.id)
+      .map((item) => item.id)
+
+    // Recupera as datas das execuções anteriores.
+    const datasExecucoes = execucoesPorOcorrencia
+      .filter((item) => idsOcorrencias.includes(item.ocorrenciaId))
+      .map((item) => item.data)
+
+    // Uma ocorrência ignorada também representa um ciclo
+    // que avançou a recorrência.
+    const datasIgnoradas = ocorrencias
+      .filter(
+        (item) =>
+          item.tarefaId === tarefa.id &&
+          item.situacao === 'ignorada' &&
+          item.dataPrevista,
+      )
+      .map((item) => item.dataPrevista!)
+
+    // Preserva o comportamento anterior: um registro mais antigo
+    // não deve fazer a recorrência voltar no tempo.
+    const datasReferencia = [
+      ...datasExecucoes,
+      ...datasIgnoradas,
+      data,
+    ]
+
+    const ultimaData = datasReferencia.reduce(
+      (maior, atual) => atual > maior ? atual : maior,
+    )
+
+    const novaData = proximaData(
+      ultimaData,
+      tarefa.frequencia,
+    )
+
+    const novaExecucao: Execucao = {
       id: crypto.randomUUID(),
-      tarefaId,
+      ocorrenciaId,
       data,
       origem: 'aplicativo',
     }
 
-    try {
-      await repositorioDexie.registrarExecucao(novaExecucao)
+    const proximaOcorrencia: Ocorrencia = {
+      id: crypto.randomUUID(),
+      tarefaId: tarefa.id,
+      item: tarefa.item,
+      categoriaId: tarefa.categoriaId,
+      equipamentoId: tarefa.equipamentoId,
+      dataPrevistaOriginal: novaData,
+      dataPrevista: novaData,
+      dataCriacao: hoje,
+      situacao: 'pendente',
+    }
 
-      setHistoricoExecucoes((atual) => [
+    try {
+      await repositorioDexie.concluirOcorrencia(
+        novaExecucao,
+        proximaOcorrencia,
+      )
+
+      // Atualiza a ocorrência que acabou de ser concluída.
+      setOcorrencias((atual) => [
+        ...atual.map((item) =>
+          item.id === ocorrenciaId
+            ? {
+                ...item,
+                situacao: 'concluida' as const,
+                dataAtualizacao: hoje,
+              }
+            : item,
+        ),
+        proximaOcorrencia,
+      ])
+
+      // Atualiza o histórico de execuções.
+      setExecucoesPorOcorrencia((atual) => [
         ...atual,
         novaExecucao,
       ])
-
-      setTarefas((atual) =>
-        atual.map((tarefa) =>
-          tarefa.id === tarefaId
-            ? { ...tarefa, adiadaAte: undefined }
-            : tarefa,
-        ),
-      )
-
     } catch (erro) {
-      console.error('Erro ao registrar execução:', erro)
-      alert('Não foi possível registrar a execução.')
+      console.error('Erro ao concluir ocorrência:', erro)
+      alert(
+        erro instanceof Error
+          ? erro.message
+          : 'Não foi possível registrar a execução.',
+      )
     }
   }
 
-  async function concluirTarefa(tarefaId: string) {
-    await registrarExecucao(tarefaId, hoje)
+  async function concluirTarefa(ocorrenciaId: string) {
+    await registrarConclusao(ocorrenciaId, hoje)
   }
 
-  async function concluirTarefaEm(tarefaId: string, data: DataISO) {
-    await registrarExecucao(tarefaId, data)
+  async function concluirTarefaEm(
+    ocorrenciaId: string,
+    data: DataISO,
+  ) {
+    await registrarConclusao(ocorrenciaId, data)
   }
 
   function abrirGerenciamentoOcorrencia(
@@ -703,6 +789,7 @@ export default function App() {
             <CardTarefa
               key={item.ocorrencia.id}
               tarefa={item.tarefa}
+              ocorrenciaId={item.ocorrencia.id}
               item={item.item}
               equipamentoNome={item.equipamentoNome}
               categoriaCor={item.categoriaCor}
