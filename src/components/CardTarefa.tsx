@@ -7,6 +7,7 @@ interface CardTarefaProps {
     categoriaCor: string
     proximaData: DataISO
     atrasada: boolean
+    item: string
     onConcluir: (tarefaId: string) => void
     onEditar: (tarefa: Tarefa) => void
     hoje: DataISO
@@ -16,17 +17,18 @@ interface CardTarefaProps {
 }
 
 export default function CardTarefa({
-    tarefa,
-    equipamentoNome,
-    categoriaCor,
-    proximaData,
-    atrasada,
-    onConcluir,
-    onEditar,
-    hoje,
-    onConcluirEm,
-    dataPrevista,
-    onGerenciar,
+  tarefa,
+  item,
+  equipamentoNome,
+  categoriaCor,
+  proximaData,
+  atrasada,
+  onConcluir,
+  onEditar,
+  hoje,
+  onConcluirEm,
+  dataPrevista,
+  onGerenciar,
 }: CardTarefaProps) {
     const [seletorAberto, setSeletorAberto] = useState(false)
     const [dataSelecionada, setDataSelecionada] = useState<DataISO>(hoje)
@@ -38,7 +40,7 @@ export default function CardTarefa({
             />
 
             <div className="card-tarefa__conteudo">
-                <h2>{tarefa.item}</h2>
+                <h2>{item}</h2>
 
                 {equipamentoNome && <p>{equipamentoNome}</p>}
 

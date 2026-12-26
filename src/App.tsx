@@ -40,6 +40,7 @@ export default function App() {
   const hoje = obterHoje()
 
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
+  const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([])
   const [historicoExecucoes, setHistoricoExecucoes] = useState<ExecucaoLegada[]>([])
   const [carregando, setCarregando] = useState(true)
   const [modalAberto, setModalAberto] = useState(false)
@@ -79,6 +80,12 @@ export default function App() {
         const categoriasCarregadas = await repositorioDexie.listarCategorias()
         const equipamentosCarregados = await repositorioDexie.listarEquipamentos()
 
+        const ocorrenciasPorTarefa = await Promise.all(
+          tarefasCarregadas.map((tarefa) =>
+            repositorioDexie.listarOcorrencias(tarefa.id),
+          ),
+        )
+
         const historicos = await Promise.all(
           tarefasCarregadas.map((tarefa) =>
             repositorioDexie.listarExecucoes(tarefa.id),
@@ -92,6 +99,7 @@ export default function App() {
         )
 
         setTarefas(tarefasCarregadas)
+        setOcorrencias(ocorrenciasPorTarefa.flat())
         setHistoricoExecucoes(historicos.flat())
         setCategorias(categoriasCarregadas)
         setEquipamentos(equipamentosCarregados)
@@ -106,47 +114,39 @@ export default function App() {
     carregarDados()
   }, [])
 
-  const tarefasExibicao = tarefas.flatMap((tarefa) => {
-    
-    if (tarefa.dataEncerramento) {
+  const tarefasExibicao = ocorrencias.flatMap((ocorrencia) => {
+    // A tela principal mostra somente ocorrências pendentes.
+    if (
+      ocorrencia.situacao !== 'pendente' ||
+      !ocorrencia.dataPrevista
+    ) {
       return []
     }
 
-    const execucoes = historicoExecucoes
-      .filter((execucao) => execucao.tarefaId === tarefa.id)
-      .map((execucao) => execucao.data)
-
-    const ocorrencias = ocorrenciasIgnoradas
-      .filter((ocorrencia) => ocorrencia.tarefaId === tarefa.id)
-      .map((ocorrencia) => ocorrencia.dataPrevista)
-
-    const eventos = [...execucoes, ...ocorrencias]
-
-    const ultimaData = eventos.length > 0
-      ? eventos.sort((a, b) => b.localeCompare(a))[0]
-      : tarefa.dataInicioContagem ?? tarefa.dataCriacao
-
-    const proximaCalculada = proximaData(
-      ultimaData,
-      tarefa.frequencia,
+    const tarefa = tarefas.find(
+      (tarefa) => tarefa.id === ocorrencia.tarefaId,
     )
 
-    const proxima = tarefa.adiadaAte ?? proximaCalculada
+    if (!tarefa || tarefa.dataEncerramento) {
+      return []
+    }
 
     const categoria = categorias.find(
-      (categoria) => categoria.id === tarefa.categoriaId,
+      (categoria) => categoria.id === ocorrencia.categoriaId,
     )
 
     const equipamento = equipamentos.find(
-      (equipamento) => equipamento.id === tarefa.equipamentoId,
+      (equipamento) => equipamento.id === ocorrencia.equipamentoId,
     )
 
     return [{
       tarefa,
+      ocorrencia,
+      item: ocorrencia.item,
       equipamentoNome: equipamento?.nome,
       categoriaCor: categoria?.cor ?? '#6b7280',
-      proximaData: proxima,
-      atrasada: proxima < hoje,
+      proximaData: ocorrencia.dataPrevista,
+      atrasada: ocorrencia.dataPrevista < hoje,
     }]
   })
 
@@ -154,9 +154,13 @@ export default function App() {
     a.proximaData.localeCompare(b.proximaData),
   )
 
+  tarefasExibicao.sort((a, b) =>
+    a.proximaData.localeCompare(b.proximaData),
+  )
+
   const tarefasFiltradas = categoriaFiltro
     ? tarefasExibicao.filter(
-        (item) => item.tarefa.categoriaId === categoriaFiltro,
+        (item) => item.ocorrencia.categoriaId === categoriaFiltro,
       )
   : tarefasExibicao
 
@@ -249,6 +253,12 @@ export default function App() {
       })
 
       setTarefas((atual) => [...atual, tarefa])
+
+      setOcorrencias((atual) => [
+        ...atual,
+        ocorrenciaPendente,
+        ...(ocorrenciaHistorica ? [ocorrenciaHistorica] : []),
+      ])
 
       if (categoriaNova) {
         setCategorias((atual) => [...atual, categoriaNova])
@@ -691,8 +701,9 @@ export default function App() {
         ) : (
           tarefasFiltradas.map((item) => (
             <CardTarefa
-              key={item.tarefa.id}
+              key={item.ocorrencia.id}
               tarefa={item.tarefa}
+              item={item.item}
               equipamentoNome={item.equipamentoNome}
               categoriaCor={item.categoriaCor}
               proximaData={formatarData(item.proximaData)}
