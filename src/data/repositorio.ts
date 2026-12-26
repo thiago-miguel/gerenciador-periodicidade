@@ -64,4 +64,16 @@ export interface Repositorio {
   salvarCadastroTarefaComOcorrencias(
     dados: CadastroTarefaComOcorrencias,
   ): Promise<void>
+
+  ignorarOcorrencia(
+    ocorrencia: Ocorrencia,
+    proximaOcorrencia: Ocorrencia,
+  ): Promise<void>
+
+  adiarOcorrencia(ocorrencia: Ocorrencia): Promise<void>
+
+  encerrarRecorrencia(
+    tarefa: Tarefa,
+    ocorrencia: Ocorrencia,
+  ): Promise<void>
 }

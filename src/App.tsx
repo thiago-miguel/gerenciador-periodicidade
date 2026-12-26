@@ -14,7 +14,6 @@ import type {
   Categoria,
   Equipamento,
   DataISO,
-  OcorrenciaIgnorada,
 } from './domain/tipos'
 import { proximaData } from './domain/datas'
 
@@ -49,7 +48,6 @@ export default function App() {
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null)
   const [tarefaEmEdicao, setTarefaEmEdicao] = useState<Tarefa | null>(null)
   const [execucoesPorOcorrencia, setExecucoesPorOcorrencia] = useState<Execucao[]>([])
-  const [ocorrenciasIgnoradas, setOcorrenciasIgnoradas] = useState<OcorrenciaIgnorada[]>([])
   const [ocorrenciaEmGerenciamento, setOcorrenciaEmGerenciamento] = useState<{
     tarefa: Tarefa
     dataPrevista: DataISO
@@ -93,12 +91,6 @@ export default function App() {
           ),
         )
 
-        const ocorrencias = await Promise.all(
-          tarefasCarregadas.map((tarefa) =>
-            repositorioDexie.listarOcorrenciasIgnoradas(tarefa.id),
-          ),
-        )
-
         const todasOcorrencias = ocorrenciasPorTarefa.flat()
 
         const execucoesCarregadas = await Promise.all(
@@ -113,7 +105,6 @@ export default function App() {
         setHistoricoExecucoes(historicos.flat())
         setCategorias(categoriasCarregadas)
         setEquipamentos(equipamentosCarregados)
-        setOcorrenciasIgnoradas(ocorrencias.flat())
       } catch (erro) {
         console.error('Erro ao carregar dados:', erro)
       } finally {
@@ -547,50 +538,75 @@ export default function App() {
 
     const { tarefa, dataPrevista } = ocorrenciaEmGerenciamento
 
-    const jaIgnorada = ocorrenciasIgnoradas.some(
+    // Localiza a ocorrência pendente que será ignorada.
+    const ocorrenciaAtual = ocorrencias.find(
       (item) =>
         item.tarefaId === tarefa.id &&
-        item.dataPrevista === dataPrevista,
+        item.dataPrevista === dataPrevista &&
+        item.situacao === 'pendente',
     )
 
-    if (jaIgnorada) {
-      alert('Essa ocorrência já foi ignorada.')
+    if (!ocorrenciaAtual || !ocorrenciaAtual.dataPrevista) {
+      alert('Ocorrência pendente não encontrada.')
       return
     }
 
-    const ocorrencia: OcorrenciaIgnorada = {
-      id: crypto.randomUUID(),
-      tarefaId: tarefa.id,
-      dataPrevista,
-      dataRegistro: hoje,
+    if (tarefa.dataEncerramento) {
+      alert('Essa tarefa já foi encerrada.')
+      return
     }
 
-    const tarefaAtualizada: Tarefa = {
-      ...tarefa,
-      adiadaAte: undefined,
+    // A próxima ocorrência será calculada a partir
+    // da data prevista da ocorrência ignorada.
+    const proxima = proximaData(
+      ocorrenciaAtual.dataPrevista,
+      tarefa.frequencia,
+    )
+
+    // Atualiza a ocorrência atual.
+    const ocorrenciaAtualizada: Ocorrencia = {
+      ...ocorrenciaAtual,
+      situacao: 'ignorada',
+      dataAtualizacao: hoje,
+      dataResolucao: hoje,
+    }
+
+    // Cria o próximo ciclo da recorrência.
+    const proximaOcorrencia: Ocorrencia = {
+      id: crypto.randomUUID(),
+      tarefaId: tarefa.id,
+      item: tarefa.item,
+      categoriaId: tarefa.categoriaId,
+      equipamentoId: tarefa.equipamentoId,
+      dataPrevistaOriginal: proxima,
+      dataPrevista: proxima,
+      dataCriacao: hoje,
+      situacao: 'pendente',
     }
 
     try {
-      await repositorioDexie.pularOcorrencia(
-        tarefaAtualizada,
-        ocorrencia,
+      await repositorioDexie.ignorarOcorrencia(
+        ocorrenciaAtualizada,
+        proximaOcorrencia,
       )
 
-      setTarefas((atual) =>
-        atual.map((item) =>
-          item.id === tarefa.id ? tarefaAtualizada : item,
+      setOcorrencias((atual) => [
+        ...atual.map((item) =>
+          item.id === ocorrenciaAtual.id
+            ? ocorrenciaAtualizada
+            : item,
         ),
-      )
-
-      setOcorrenciasIgnoradas((atual) => [
-        ...atual,
-        ocorrencia,
+        proximaOcorrencia,
       ])
 
       fecharGerenciamentoOcorrencia()
     } catch (erro) {
       console.error('Erro ao pular ocorrência:', erro)
-      alert('Não foi possível pular essa ocorrência.')
+      alert(
+        erro instanceof Error
+          ? erro.message
+          : 'Não foi possível pular essa ocorrência.',
+      )
     }
   }
 
@@ -599,56 +615,123 @@ export default function App() {
 
     const { tarefa, dataPrevista } = ocorrenciaEmGerenciamento
 
-    if (dataAdiamento <= hoje || dataAdiamento <= dataPrevista) {
+    const ocorrenciaAtual = ocorrencias.find(
+      (item) =>
+        item.tarefaId === tarefa.id &&
+        item.dataPrevista === dataPrevista &&
+        item.situacao === 'pendente',
+    )
+
+    if (!ocorrenciaAtual || !ocorrenciaAtual.dataPrevista) {
+      alert('Ocorrência pendente não encontrada.')
+      return
+    }
+
+    if (tarefa.dataEncerramento) {
+      alert('Essa tarefa já foi encerrada.')
+      return
+    }
+
+    if (
+      dataAdiamento <= hoje ||
+      dataAdiamento <= ocorrenciaAtual.dataPrevista
+    ) {
       alert('Escolha uma data posterior a hoje e à data prevista atual.')
       return
     }
 
-    const tarefaAtualizada: Tarefa = {
-      ...tarefa,
-      adiadaAte: dataAdiamento,
+    const ocorrenciaAtualizada: Ocorrencia = {
+      ...ocorrenciaAtual,
+      dataPrevista: dataAdiamento,
+      dataAtualizacao: hoje,
     }
 
     try {
-      await repositorioDexie.salvarTarefa(tarefaAtualizada)
+      await repositorioDexie.adiarOcorrencia(ocorrenciaAtualizada)
 
-      setTarefas((atual) =>
+      setOcorrencias((atual) =>
         atual.map((item) =>
-          item.id === tarefa.id ? tarefaAtualizada : item,
+          item.id === ocorrenciaAtual.id
+            ? ocorrenciaAtualizada
+            : item,
         ),
       )
 
       fecharGerenciamentoOcorrencia()
     } catch (erro) {
       console.error('Erro ao adiar ocorrência:', erro)
-      alert('Não foi possível adiar essa ocorrência.')
+      alert(
+        erro instanceof Error
+          ? erro.message
+          : 'Não foi possível adiar essa ocorrência.',
+      )
     }
   }
 
   async function encerrarRecorrencia() {
     if (!ocorrenciaEmGerenciamento) return
 
-    const { tarefa } = ocorrenciaEmGerenciamento
+    const { tarefa, dataPrevista } = ocorrenciaEmGerenciamento
+
+    const ocorrenciaAtual = ocorrencias.find(
+      (item) =>
+        item.tarefaId === tarefa.id &&
+        item.dataPrevista === dataPrevista &&
+        item.situacao === 'pendente',
+    )
+
+    if (!ocorrenciaAtual) {
+      alert('Ocorrência pendente não encontrada.')
+      return
+    }
+
+    if (tarefa.dataEncerramento) {
+      alert('Essa recorrência já foi encerrada.')
+      return
+    }
+
+    const ocorrenciaCancelada: Ocorrencia = {
+      ...ocorrenciaAtual,
+      situacao: 'cancelada',
+      dataAtualizacao: hoje,
+      dataResolucao: hoje,
+    }
 
     const tarefaAtualizada: Tarefa = {
       ...tarefa,
       dataEncerramento: hoje,
-      adiadaAte: undefined,
     }
 
     try {
-      await repositorioDexie.salvarTarefa(tarefaAtualizada)
+      await repositorioDexie.encerrarRecorrencia(
+        tarefaAtualizada,
+        ocorrenciaCancelada,
+      )
+
+      setOcorrencias((atual) =>
+        atual.map((item) =>
+          item.id === ocorrenciaAtual.id
+            ? ocorrenciaCancelada
+            : item,
+        ),
+      )
 
       setTarefas((atual) =>
         atual.map((item) =>
-          item.id === tarefa.id ? tarefaAtualizada : item,
+          item.id === tarefa.id
+            ? tarefaAtualizada
+            : item,
         ),
       )
 
       fecharGerenciamentoOcorrencia()
     } catch (erro) {
       console.error('Erro ao encerrar recorrência:', erro)
-      alert('Não foi possível encerrar essa tarefa.')
+      alert(
+        erro instanceof Error
+          ? erro.message
+          : 'Não foi possível encerrar a recorrência.',
+      )
     }
   }
 

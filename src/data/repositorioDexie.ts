@@ -69,6 +69,38 @@ export const repositorioDexie: Repositorio = {
         )
     },
 
+    async adiarOcorrencia(ocorrencia: Ocorrencia): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.ocorrencias,
+            async () => {
+                const atual = await banco.ocorrencias.get(ocorrencia.id)
+
+                if (!atual) {
+                    throw new Error('Ocorrência não encontrada.')
+                }
+
+                if (atual.situacao !== 'pendente') {
+                    throw new Error('Essa ocorrência não está pendente.')
+                }
+
+                if (
+                    ocorrencia.situacao !== 'pendente' ||
+                    ocorrencia.tarefaId !== atual.tarefaId ||
+                    ocorrencia.dataPrevistaOriginal !== atual.dataPrevistaOriginal ||
+                    !ocorrencia.dataPrevista
+                ) {
+                    throw new Error('Dados do adiamento inválidos.')
+                }
+
+                await banco.ocorrencias.update(ocorrencia.id, {
+                    dataPrevista: ocorrencia.dataPrevista,
+                    dataAtualizacao: ocorrencia.dataAtualizacao,
+                })
+            },
+        )
+    },
+
     async listarCategorias(): Promise<Categoria[]> {
         return banco.categorias.toArray()
     },
@@ -300,6 +332,112 @@ export const repositorioDexie: Repositorio = {
                         'Não é possível registrar execução sem ocorrência histórica.',
                     )
                 }
+            },
+        )
+    },
+
+    async ignorarOcorrencia(
+        ocorrencia: Ocorrencia,
+        proximaOcorrencia: Ocorrencia,
+    ): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.ocorrencias,
+            async () => {
+                const atual = await banco.ocorrencias.get(ocorrencia.id)
+
+                if (!atual) {
+                    throw new Error('Ocorrência não encontrada.')
+                }
+
+                if (atual.situacao !== 'pendente') {
+                    throw new Error('Essa ocorrência não está pendente.')
+                }
+
+                if (
+                    ocorrencia.situacao !== 'ignorada' ||
+                    ocorrencia.tarefaId !== atual.tarefaId ||
+                    proximaOcorrencia.tarefaId !== atual.tarefaId ||
+                    proximaOcorrencia.situacao !== 'pendente' ||
+                    proximaOcorrencia.id === atual.id ||
+                    !proximaOcorrencia.dataPrevista ||
+                    !proximaOcorrencia.dataPrevistaOriginal
+                ) {
+                    throw new Error('Dados das ocorrências inválidos.')
+                }
+
+                const pendentes = await banco.ocorrencias
+                    .where('tarefaId')
+                    .equals(atual.tarefaId)
+                    .filter((item) => item.situacao === 'pendente')
+                    .toArray()
+
+                if (
+                    pendentes.length !== 1 ||
+                    pendentes[0].id !== atual.id
+                ) {
+                    throw new Error(
+                    'A sequência possui ocorrências pendentes inválidas.',
+                    )
+                }
+
+                await banco.ocorrencias.put(ocorrencia)
+                await banco.ocorrencias.add(proximaOcorrencia)
+            },
+        )
+    },
+
+    async encerrarRecorrencia(
+        tarefa: Tarefa,
+        ocorrencia: Ocorrencia,
+    ): Promise<void> {
+        await banco.transaction(
+            'rw',
+            banco.tarefas,
+            banco.ocorrencias,
+            async () => {
+                const tarefaAtual = await banco.tarefas.get(tarefa.id)
+                const ocorrenciaAtual = await banco.ocorrencias.get(ocorrencia.id)
+
+                if (!tarefaAtual || !ocorrenciaAtual) {
+                    throw new Error('Tarefa ou ocorrência não encontrada.')
+                }
+
+                if (tarefaAtual.dataEncerramento) {
+                    throw new Error('Essa recorrência já foi encerrada.')
+                }
+
+                if (
+                    ocorrenciaAtual.tarefaId !== tarefaAtual.id ||
+                    ocorrencia.situacao !== 'cancelada' ||
+                    ocorrenciaAtual.situacao !== 'pendente' ||
+                    tarefa.dataEncerramento === undefined
+                ) {
+                    throw new Error('Dados de encerramento inválidos.')
+                }
+
+                const pendentes = await banco.ocorrencias
+                    .where('tarefaId')
+                    .equals(tarefaAtual.id)
+                    .filter((item) => item.situacao === 'pendente')
+                    .toArray()
+
+                if (
+                    pendentes.length !== 1 ||
+                    pendentes[0].id !== ocorrenciaAtual.id
+                ) {
+                    throw new Error('A sequência possui ocorrências pendentes inválidas.')
+                }
+
+                await banco.ocorrencias.update(ocorrenciaAtual.id, {
+                    situacao: 'cancelada',
+                    dataAtualizacao: ocorrencia.dataAtualizacao,
+                    dataResolucao: ocorrencia.dataResolucao,
+                })
+
+                await banco.tarefas.update(tarefaAtual.id, {
+                    dataEncerramento: tarefa.dataEncerramento,
+                })
             },
         )
     },

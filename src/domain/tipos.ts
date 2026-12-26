@@ -58,6 +58,7 @@ export interface Ocorrencia {
   dataPrevista?: DataISO
   dataCriacao: DataISO
   dataAtualizacao?: DataISO
+  dataResolucao?: DataISO
 
   situacao: SituacaoOcorrencia
 }
